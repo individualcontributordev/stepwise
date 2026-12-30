@@ -23,6 +23,12 @@ export const RNG = [
 
 export const MAX_COUNT = 4000;
 
+/**
+ * How strongly danger counts towards a fight on a screen, in sixteenths (16 is normal).
+ * A level 1 Enemy Lure adds 7 and a level 1 Enemy Away takes 7 off, so the two cancel out.
+ */
+export const lureValue = (screen) => 16 + (screen?.lure ? 7 : 0) - (screen?.away ? 7 : 0);
+
 const mod = (a, b) => a - b * Math.floor(a / b);
 const frac = (v) => mod(v, 1);
 
@@ -121,13 +127,15 @@ export function simulate(segment, start = NO_START) {
     const gain = Math.trunc(enc / (f.walk ? 4 : 1));
     const carry = (prevThreshold > prev.danger || prev.glitch) && screen !== 0;
     const danger = gain + (carry ? prev.danger : 0);
-    const battle = threshold <= danger;
+    // The materia do not change how fast danger builds, only the roll it is compared with.
+    const lure = lureValue(screens[screen - 1]);
+    const battle = threshold * 16 <= danger * lure;
     const preemptive = threshold < 10000 && mod(RNG[mod(stepid - 1, 256)] - offset, 256) < 16;
     const runGain = enc - Math.trunc(enc / 4);
     ticks.push({
       count, screen, stepid, offset, danger, threshold, battle, preemptive,
       walk: f.walk, stutter: f.stutter, glitch: f.glitch,
-      walkToDodge: battle && runGain > 0 ? Math.ceil((danger - threshold) / runGain) * 2 : null,
+      walkToDodge: battle && runGain > 0 ? Math.ceil((danger - (threshold * 16) / lure) / runGain) * 2 : null,
     });
     prev = { stepid, offset, danger, glitch: f.glitch };
     prevThreshold = threshold;

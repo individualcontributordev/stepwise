@@ -57,6 +57,8 @@ export function sanitizeRoute(data) {
         dist: number(f?.dist, 0, 2000),
         adj: number(f?.adj, -2000, 2000),
         enc: number(f?.enc, 0, 100000),
+        lure: f?.lure === true,
+        away: f?.away === true,
       })),
     };
   });
@@ -111,6 +113,9 @@ export function parseDist(input) {
 }
 
 export const screenName = (screen, i) => screen.name || `Screen ${i + 1}`;
+
+/** The encounter materia equipped on a screen, by name. */
+export const materiaOf = (screen) => [screen.lure && 'Enemy Lure', screen.away && 'Enemy Away'].filter(Boolean);
 
 // One walking step in game is 4 StepID. A tick (one square) is 2 StepID, which is one running step.
 const STEPID_PER_WALK_STEP = 4;
@@ -182,6 +187,7 @@ export function notesToText(route, results) {
       // The step fraction (0-255) carried into the screen.
       const entry = i ? res.screens[i - 1].exit : res.start.fraction;
       const fraction = Math.round((entry - Math.floor(entry)) * 256);
+      if (materiaOf(screen).length) lines.push(`  ${screenName(screen, i)}: ${materiaOf(screen).join(' and ')} equipped`);
       const events = walkRuns(ticks).map((run) => ({
         at: run.from,
         text: `Walk ${walkSteps(run.to - run.from)} steps: StepID ${(run.first.stepid + 254) % 256} to ${ticks[run.to - 1].stepid}`,

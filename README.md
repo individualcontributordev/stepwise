@@ -22,7 +22,8 @@ checked against Excel's results for all of its segments and for randomised walki
 
 Enemy formations come from the tables and method in AceZephyr's Final Fantasy VII Formation Router.
 Give a screen an area under "Edit screens" to see its enemies. Click a fight to lock it in place or, when it can
-be skipped, skip it with the menu. You can keep several routes and switch between them from the list at the top.
+be skipped, skip it with the menu. Tick Enemy Lure or Enemy Away on a screen while editing to see how they move fights (level 1
+of each is assumed). You can keep several routes and switch between them from the list at the top.
 
 Unofficial fan tool, not affiliated with Square Enix.
 

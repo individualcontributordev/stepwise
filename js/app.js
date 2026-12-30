@@ -3,7 +3,7 @@ import defaultRoute from './default-route.js';
 import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf, encounterValueOf } from './formations.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
-  screenActions, notesToText, walkSteps, routeTotals, totalsText, arrangeScreens,
+  screenActions, notesToText, walkSteps, routeTotals, totalsText, arrangeScreens, materiaOf,
 } from './route.js';
 
 const STORE = 'stepwise.v2';
@@ -319,6 +319,16 @@ function encInput(seg, screen, i, set) {
   return field;
 }
 
+const materiaTags = (screen) => materiaOf(screen).map((name) => h('span', { class: 'tag materia' }, name));
+
+function materiaBox(seg, screen, i, key, label) {
+  return h('label', { class: 'check', title: `${label} materia is equipped on this screen` },
+    h('input', {
+      type: 'checkbox', checked: screen[key] === true, 'data-key': `${key}-${seg.id}-${i}`,
+      onchange: (e) => change(() => { segment().screens[i][key] = e.target.checked; }),
+    }), label);
+}
+
 function renderScreen(seg, res, screen, i) {
   const ticks = res.ticks.filter((t) => t.screen === i + 1);
   if (!ticks.length && !state.editing) {
@@ -327,6 +337,7 @@ function renderScreen(seg, res, screen, i) {
     return h('section', { class: 'screen dead' },
       h('h2', {}, screenName(screen, i)),
       fieldOf(screen.area) ? h('span', { class: 'field-id' }, `Field ${fieldOf(screen.area)}`) : null,
+      materiaTags(screen),
       h('span', {}, `Not live · StepID stays at ${before ? before.stepid : res.start.stepid}`));
   }
   const set = (key) => (v) => { segment().screens[i][key] = v; };
@@ -344,6 +355,7 @@ function renderScreen(seg, res, screen, i) {
         })
         : h('h2', {}, screenName(screen, i)),
       fieldOf(screen.area) ? h('span', { class: 'field-id', title: `Field ID and name (area: ${screen.area})` }, `Field ${fieldOf(screen.area)}`) : null,
+      state.editing ? null : materiaTags(screen),
       h('ul', { class: 'actions-list' }, actions.length
         ? actions.map((x) => h('li', { class: x.kind }, x.text))
         : h('li', {}, ticks.length ? 'Run' : '')),
@@ -359,6 +371,8 @@ function renderScreen(seg, res, screen, i) {
         distInput(`dist-${seg.id}-${i}`, screen.dist, set('dist'), 'Distance', 'Distance when running, for example 46 7/8'),
         distInput(`adj-${seg.id}-${i}`, screen.adj, set('adj'), 'Adjust', 'Extra or saved distance'),
         encInput(seg, screen, i, set),
+        materiaBox(seg, screen, i, 'lure', 'Enemy Lure'),
+        materiaBox(seg, screen, i, 'away', 'Enemy Away'),
         h('button', {
           class: 'icon', 'aria-label': `Remove ${screenName(screen, i)}`,
           onclick: () => rearrange(seg.screens.map((_, k) => k).filter((k) => k !== i)),
