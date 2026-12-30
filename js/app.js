@@ -537,7 +537,6 @@ $('#new-route').onclick = () => { $('#new-dialog').showModal(); };
 const fromDialog = (make, message) => () => { $('#new-dialog').close(); addRoute(make(), message); };
 $('#new-copy').onclick = fromDialog(() => structuredClone(state.route), 'Route duplicated.');
 $('#new-blank').onclick = fromDialog(newRoute, 'Blank route added.');
-$('#new-sheet').onclick = fromDialog(() => structuredClone(defaultRoute), 'No Slots route added.');
 $('#route-select').onchange = (e) => switchRoute(e.target.value);
 $('#delete-route').onclick = deleteRoute;
 $('#save-file').onclick = saveFile;
