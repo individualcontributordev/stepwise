@@ -12,12 +12,14 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true"></span>Stepwise</div>
-    <input id="route-name" aria-label="Route name" placeholder="Route name">
+    <select id="route-select" aria-label="Choose a route"></select>
+    <input id="route-name" aria-label="Rename this route" placeholder="Route name" title="Rename this route">
     <div class="actions">
       <button id="open-file" class="primary" title="Open a route file (or drop it anywhere)">Open route</button>
       <button id="save-file" title="Download the route file to keep or share (Ctrl+S)">Save route</button>
       <button id="download-notes" title="Download the battles and walking as a text file">Download notes</button>
       <button id="new-route">New</button>
+      <button id="delete-route" title="Remove this route from this browser">Delete</button>
       <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
     </div>
     <input id="file" type="file" accept=".json,application/json" hidden>
@@ -35,10 +37,11 @@
   </div>
 
   <dialog id="new-dialog" aria-labelledby="new-title">
-    <h2 id="new-title">Start a route</h2>
-    <p>Your current route is replaced. Save its file first if you want to keep it.</p>
+    <h2 id="new-title">Add a route</h2>
+    <p>Your other routes stay in the list.</p>
     <div class="row">
-      <button id="new-sheet" class="primary">Start from the No Slots route</button>
+      <button id="new-copy" class="primary">Duplicate this route</button>
+      <button id="new-sheet">Start from the No Slots route</button>
       <button id="new-blank">Blank route</button>
       <button data-close>Cancel</button>
     </div>

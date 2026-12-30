@@ -109,7 +109,7 @@ export function screenActions(ticks) {
     at: r.from,
     kind: 'walk',
     text: `Walk ${walkSteps(r.to - r.from)} ${r.to - r.from === STEPID_PER_WALK_STEP / 2 ? 'step' : 'steps'} ` +
-      (r.from ? `from StepID ${r.first.stepid}` : 'from the entrance'),
+      (r.from ? `from StepID ${(r.first.stepid + 254) % 256}` : 'from the entrance'),
   }));
   ticks.forEach((t, k) => {
     if (!t.battle) return;
@@ -124,16 +124,32 @@ export function screenActions(ticks) {
   return actions.sort((a, b) => a.at - b.at);
 }
 
+/** The run notes: walking to do and fights to expect, with the game's counters at each fight. */
 export function notesToText(route, results) {
   const out = [route.name];
   for (const seg of route.segments) {
     const res = results.get(seg.id);
-    out.push('', seg.name.toUpperCase());
+    const lines = [];
     seg.screens.forEach((screen, i) => {
-      const actions = screenActions(res.ticks.filter((t) => t.screen === i + 1));
-      if (actions.length) out.push(`  ${screenName(screen, i)}: ${actions.map((a) => a.text).join(', ')}`);
+      const ticks = res.ticks.filter((t) => t.screen === i + 1);
+      // The step fraction (0-255) carried into the screen.
+      const entry = i ? res.screens[i - 1].exit : res.start.fraction;
+      const fraction = Math.round((entry - Math.floor(entry)) * 256);
+      const events = walkRuns(ticks).map((run) => ({
+        at: run.from,
+        text: `Walk ${walkSteps(run.to - run.from)} steps: StepID ${(run.first.stepid + 254) % 256} to ${ticks[run.to - 1].stepid}`,
+      }));
+      ticks.forEach((t, k) => {
+        if (!t.battle) return;
+        events.push({
+          at: k + 0.5,
+          text: `${t.glitch ? 'Menu skip' : 'Encounter'}: StepID ${t.stepid}, fraction ${fraction}, offset ${t.offset}, ` +
+            `danger ${t.danger}${t.enemies ? ` - ${t.enemies}` : ''}`,
+        });
+      });
+      events.sort((a, b) => a.at - b.at).forEach((e) => lines.push(`  ${e.text}`));
     });
-    if (seg.save) out.push('  SAVE');
+    if (lines.length) out.push('', seg.name.toUpperCase(), ...lines);
   }
   return out.join('\n') + '\n';
 }

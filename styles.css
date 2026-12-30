@@ -25,7 +25,7 @@ input, select, textarea { background: #0d1426; border: 1px solid var(--line); bo
 .topbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 18px; background: #0a0f1df2; border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 17px; letter-spacing: .02em; }
 .mark { width: 14px; height: 14px; border-radius: 4px; background: linear-gradient(135deg, var(--accent), var(--run)); box-shadow: 0 0 14px var(--accent); }
-#route-name { flex: 1; min-width: 160px; max-width: 380px; background: transparent; border-color: transparent; font-weight: 600; }
+#route-name { flex: 1; min-width: 160px; max-width: 380px; background: transparent; border-color: var(--line); font-weight: 600; }
 #route-name:hover, #route-name:focus { border-color: var(--line); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 
@@ -79,8 +79,17 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; touch-action: none; user-select: none; }
 .tick { height: 34px; padding: 0; border-radius: 6px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); background: #0d1426; }
 .tick.walk { background: var(--walk); border-color: var(--walk); color: #04211b; font-weight: 700; }
-.lock { margin-left: 8px; padding: 0 8px; font-size: 11px; }
-.lock[aria-pressed="true"] { background: var(--glitch); border-color: var(--glitch); color: #2b1c00; font-weight: 700; }
+.fights { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.fight-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; text-align: left; border-left: 3px solid var(--battle); }
+.fight-step { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 84px; }
+.fight-name { font-weight: 600; flex: 1; }
+.fight.is-skipped .fight-row { border-left-color: var(--glitch); }
+.fight.is-skipped .fight-name { color: var(--muted); }
+.fight-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0 4px 12px; }
+.fight.stale { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--glitch); }
+.tag { font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 99px; border: 1px solid var(--glitch); color: var(--glitch); }
+.tag.tag.pre { border-color: var(--walk); color: var(--walk); }
+#route-select { max-width: 220px; }
 .tick.armed { border-top: 3px solid var(--glitch); }
 .tick.battle { background: var(--battle); border-color: #ffb3ba; color: #2b0409; font-weight: 700; }
 .tick.glitched { background: var(--glitch); border-color: var(--glitch); color: #2b1c00; font-weight: 700; }

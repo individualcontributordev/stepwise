@@ -1,4 +1,4 @@
-import { simulateRoute } from './engine.js';
+import { simulate, simulateRoute } from './engine.js';
 import defaultRoute from './default-route.js';
 import { AREAS, annotateFormations, brokenLocks, enemiesOf } from './formations.js';
 import {
@@ -6,7 +6,8 @@ import {
   screenActions, notesToText, walkSteps,
 } from './route.js';
 
-const STORE = 'stepwise.v1';
+const STORE = 'stepwise.v2';
+const OLD_STORE = 'stepwise.v1';
 const $ = (sel) => document.querySelector(sel);
 
 /** Tiny DOM builder. Text always goes in as text nodes, so shared files cannot inject markup. */
@@ -24,24 +25,73 @@ function h(tag, props, ...kids) {
   return el;
 }
 
-const state = { route: null, current: null, tool: 'walk', focus: 2, undo: [], redo: [], results: null, editing: false };
+const state = {
+  routes: [], id: null, route: null, current: null, focus: 2, undo: [], redo: [], results: null,
+  editing: false, openFight: null,
+};
+const histories = new Map();
+
+const read = (key) => {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+};
 
 function load() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE));
-    state.route = sanitizeRoute(saved.route);
-    state.current = saved.current;
-  } catch {
-    state.route = structuredClone(defaultRoute);
+  const saved = read(STORE);
+  const old = read(OLD_STORE);
+  for (const entry of saved?.routes || (old?.route ? [old] : [])) {
+    try {
+      state.routes.push({ id: entry.id || uid(), route: sanitizeRoute(entry.route), current: entry.current });
+    } catch { /* skip a damaged entry and keep the rest */ }
   }
+  if (!state.routes.length) state.routes.push({ id: uid(), route: structuredClone(defaultRoute) });
+  activate(state.routes.find((r) => r.id === saved?.active) || state.routes[0]);
+}
+
+function activate(entry) {
+  if (state.id) histories.set(state.id, { undo: state.undo, redo: state.redo });
+  const past = histories.get(entry.id) || { undo: [], redo: [] };
+  Object.assign(state, {
+    id: entry.id, route: entry.route, current: entry.current, focus: 2, openFight: null, undo: past.undo, redo: past.redo,
+  });
 }
 
 function persist() {
+  const entry = state.routes.find((r) => r.id === state.id);
+  Object.assign(entry, { route: state.route, current: state.current });
   try {
-    localStorage.setItem(STORE, JSON.stringify({ route: state.route, current: state.current }));
+    localStorage.setItem(STORE, JSON.stringify({ active: state.id, routes: state.routes }));
   } catch {
-    toast('Could not save in this browser. Use "Save route file" to keep your work.');
+    toast('Could not save in this browser. Use "Save route" to keep your work.');
   }
+}
+
+function switchRoute(id) {
+  persist();
+  activate(state.routes.find((r) => r.id === id));
+  render();
+  window.scrollTo(0, 0);
+}
+
+function addRoute(route, message) {
+  const names = new Set(state.routes.map((r) => r.route.name));
+  const base = route.name || 'Untitled route';
+  let name = base;
+  for (let n = 2; names.has(name); n++) name = `${base} (${n})`;
+  const entry = { id: uid(), route: { ...route, name }, current: route.segments[0].id };
+  state.routes.push(entry);
+  switchRoute(entry.id);
+  toast(message);
+}
+
+function deleteRoute() {
+  if (state.routes.length === 1) return toast('This is your only route. Make another before deleting it.');
+  if (!confirm(`Delete "${state.route.name}" from this browser? This cannot be undone.`)) return;
+  const i = state.routes.findIndex((r) => r.id === state.id);
+  state.routes.splice(i, 1);
+  histories.delete(state.id);
+  state.id = null;
+  activate(state.routes[Math.max(0, i - 1)]);
+  render();
 }
 
 const segment = () =>
@@ -93,13 +143,10 @@ function setCode(seg, count, mode, glitch) {
 
 const modeOf = (code = '') => (code.includes('x') ? 'walk' : 'run');
 
-function paint(count, tool, glitchValue, opts) {
+function paint(count, mode, opts) {
   change(() => {
     const seg = segment();
-    const code = seg.inputs[count] || '';
-    const glitch = code.includes('g');
-    if (tool === 'glitch') setCode(seg, count, modeOf(code), glitchValue);
-    else setCode(seg, count, tool, glitch);
+    setCode(seg, count, mode, (seg.inputs[count] || '').includes('g'));
   }, { ...opts, keepLocks: true });
 }
 
@@ -116,6 +163,8 @@ function render() {
 
   if (document.activeElement !== $('#route-name')) $('#route-name').value = state.route.name;
   $('#undo').disabled = !state.undo.length;
+  $('#route-select').replaceChildren(...state.routes.map((r) =>
+    h('option', { value: r.id, selected: r.id === state.id }, r.route.name || 'Untitled route')));
   renderSidebar();
   renderMain();
 
@@ -219,12 +268,10 @@ function renderMain() {
       h('button', { onclick: duplicateSegment }, 'Duplicate segment'),
       h('button', { class: 'danger', onclick: deleteSegment, disabled: state.route.segments.length === 1 }, 'Delete segment'))) : '';
 
-  const toolbar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'What a click marks' },
-    h('span', { class: 'hint' }, 'Click or drag squares to mark'),
-    [['walk', 'Walking', 'W'], ['glitch', 'Menu glitch', 'G']].map(([tool, label, key]) => h('button', {
-      'data-tool': tool, title: key, 'aria-pressed': String(state.tool === tool), onclick: () => setTool(tool),
-    }, h('i', { class: 'swatch ' + tool }), label)),
-    h('span', { class: 'legend' }, h('i', { class: 'swatch battle' }), 'Battle'));
+  const toolbar = h('div', { class: 'toolbar' },
+    h('span', { class: 'hint' }, 'Click or drag squares to mark walking. Click a fight below a screen to lock or skip it.'),
+    h('span', { class: 'legend' }, ['walk', 'battle', 'glitch'].flatMap((kind) => [
+      h('i', { class: 'swatch ' + kind }), { walk: 'Walking', battle: 'Fight', glitch: 'Skipped' }[kind]])));
 
   const screens = seg.screens.map((screen, i) => renderScreen(seg, res, screen, i)).filter(Boolean);
   const warn = res.settled ? '' : h('p', { class: 'warning' },
@@ -240,7 +287,7 @@ function renderScreen(seg, res, screen, i) {
   const ticks = res.ticks.filter((t) => t.screen === i + 1);
   if (!ticks.length && !state.editing) return null;
   const set = (key) => (v) => { segment().screens[i][key] = v; };
-  const actions = screenActions(ticks);
+  const actions = screenActions(ticks).filter((x) => x.kind === 'walk');
   return h('section', { class: 'screen' },
     h('div', { class: 'screen-head' },
       state.editing
@@ -250,7 +297,7 @@ function renderScreen(seg, res, screen, i) {
         })
         : h('h2', {}, screenName(screen, i)),
       h('ul', { class: 'actions-list' }, actions.length
-        ? actions.map((x) => h('li', { class: x.kind }, x.text, x.kind === 'battle' && x.tick.enemies ? lockButton(seg, i, x.tick) : null))
+        ? actions.map((x) => h('li', { class: x.kind }, x.text))
         : h('li', {}, ticks.length ? 'Run' : '')),
       state.editing ? h('div', { class: 'screen-fields' },
         h('label', { class: 'field', title: 'Which encounter table this screen uses' }, h('span', {}, 'Area'),
@@ -264,22 +311,71 @@ function renderScreen(seg, res, screen, i) {
           class: 'icon', 'aria-label': `Remove ${screenName(screen, i)}`,
           onclick: () => change(() => { segment().screens.splice(i, 1); }),
         }, 'Remove')) : null),
-    ticks.length ? h('div', { class: 'ticks' }, ticks.map(renderTick)) : null);
+    ticks.length ? h('div', { class: 'ticks' }, ticks.map(renderTick)) : null,
+    renderFights(seg, res, i, ticks));
 }
 
 const sameLock = (a, b) => a.segment === b.segment && a.screen === b.screen && a.stepid === b.stepid;
 
-function lockButton(seg, i, tick) {
-  const lock = { segment: seg.id, screen: i + 1, stepid: tick.stepid, formation: tick.formation };
-  const locked = (state.route.locks || []).some((l) => sameLock(l, lock));
-  return h('button', {
-    class: 'lock', 'aria-pressed': String(locked), 'data-key': `lock-${seg.id}-${tick.count}`,
-    title: locked ? 'Unlock this fight' : 'Keep this fight here: changes that would move it are refused',
-    onclick: () => change(() => {
-      const others = (state.route.locks || []).filter((l) => !sameLock(l, lock));
-      state.route.locks = locked ? others : [...others, lock];
-    }),
-  }, locked ? 'Locked' : 'Lock');
+/** Whether opening the menu on this step avoids the fight: the next step must not start one. */
+function skipWorks(seg, res, count) {
+  const code = seg.inputs[count] || '';
+  const trial = { ...seg, inputs: { ...seg.inputs, [count]: code.includes('g') ? code : code + 'g' } };
+  const ticks = simulate(trial, res.start).ticks;
+  const next = ticks[ticks.findIndex((t) => t.count === count) + 1];
+  return next ? !next.battle : null; // null: the segment ends here, so there is no next step to check
+}
+
+function toggleSkip(count) {
+  change(() => {
+    const seg = segment();
+    const code = seg.inputs[count] || '';
+    setCode(seg, count, modeOf(code), !code.includes('g'));
+  }, { keepLocks: true });
+}
+
+function renderFights(seg, res, i, ticks) {
+  const items = ticks.filter((t) => t.battle || t.glitch).map((tick) => {
+    const key = `${seg.id}:${tick.count}`;
+    const open = state.openFight === key;
+    if (!tick.battle) {
+      return h('li', { class: 'fight stale' }, h('span', {}, `Menu skip at StepID ${tick.stepid} no longer avoids anything.`),
+        h('button', { onclick: () => toggleSkip(tick.count) }, 'Remove'));
+    }
+    const skippable = skipWorks(seg, res, tick.count);
+    const lock = { segment: seg.id, screen: i + 1, stepid: tick.stepid, formation: tick.formation };
+    const locked = !tick.glitch && (state.route.locks || []).some((l) => sameLock(l, lock));
+    const tags = [
+      tick.glitch && ['skipped', skippable === false ? 'Skip fails' : 'Skipped'],
+      locked && ['locked', 'Locked'],
+      !tick.glitch && skippable && ['skippable', 'Skippable'],
+      tick.preemptive && !tick.glitch && ['pre', 'Pre-emptive'],
+    ].filter(Boolean);
+    return h('li', { class: 'fight' + (tick.glitch ? ' is-skipped' : '') },
+      h('button', {
+        class: 'fight-row', 'aria-expanded': String(open), 'data-key': 'fight-' + tick.count,
+        onclick: () => { state.openFight = open ? null : key; render(); },
+      },
+      h('span', { class: 'fight-step' }, `StepID ${tick.stepid}`),
+      h('span', { class: 'fight-name' }, tick.enemies || (tick.glitch ? 'Skipped fight' : 'Fight (screen area not set)')),
+      tags.map(([kind, label]) => h('span', { class: 'tag ' + kind }, label))),
+      open ? h('div', { class: 'fight-options' },
+        tick.glitch ? null : h('button', {
+          disabled: !tick.enemies && !locked,
+          onclick: () => change(() => {
+            const others = (state.route.locks || []).filter((l) => !sameLock(l, lock));
+            state.route.locks = locked ? others : [...others, lock];
+          }),
+        }, locked ? 'Unlock this fight' : 'Lock this fight here'),
+        h('button', { disabled: locked || (!tick.glitch && skippable === false), onclick: () => toggleSkip(tick.count) },
+          tick.glitch ? 'Stop skipping it' : 'Skip it with the menu'),
+        h('span', { class: 'hint' },
+          locked ? 'Unlock it before skipping.'
+            : !tick.enemies && !tick.glitch ? 'Set this screen\'s area under "Edit screens" to lock it.'
+              : skippable === false ? 'Can\'t be skipped: the next step would start a fight too.'
+                : skippable === null ? 'Last step of the segment, so the skip can\'t be checked.' : '')) : null);
+  });
+  return items.length ? h('ul', { class: 'fights' }, items) : null;
 }
 
 function lockWarnings() {
@@ -351,27 +447,17 @@ function saveFile() {
   toast('Route file saved. Send it to another runner and they can open it here.');
 }
 
-function replaceRoute(route, message) {
-  change(() => { state.route = route; state.current = route.segments[0].id; state.focus = 2; });
-  toast(message);
-}
-
 async function openFile(file) {
   if (!file) return;
   if (file.size > 3e6) return toast('That file is too large to be a route.');
   try {
-    replaceRoute(sanitizeRoute(JSON.parse(await file.text())), 'Route opened. Ctrl+Z brings back the previous one.');
+    addRoute(sanitizeRoute(JSON.parse(await file.text())), 'Route added to your list.');
   } catch (err) {
     toast(err instanceof SyntaxError ? 'That file is not a readable route.' : err.message);
   }
 }
 
 /* ---------- events ---------- */
-
-function setTool(tool) {
-  state.tool = tool;
-  document.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === tool)));
-}
 
 let drag = null;
 const editor = $('#editor');
@@ -381,28 +467,25 @@ editor.addEventListener('pointerdown', (e) => {
   if (!el || e.button !== 0) return;
   e.preventDefault();
   const count = +el.dataset.count;
-  const code = segment().inputs[count] || '';
-  // Clicking a tick that already has the tool's mark turns it back to running.
-  let tool = state.tool;
-  if (tool !== 'glitch' && modeOf(code) === tool) tool = 'run';
-  drag = { tool, glitch: !code.includes('g'), seen: new Set([count]) };
+  // Clicking a walked square turns it back to running.
+  const mode = modeOf(segment().inputs[count]) === 'walk' ? 'run' : 'walk';
+  drag = { mode, seen: new Set([count]) };
   state.focus = count;
   const before = state.undo.length;
-  paint(count, drag.tool, drag.glitch);
+  paint(count, mode);
   drag.recorded = state.undo.length > before;
   if (!drag.recorded) render();
 });
 
 window.addEventListener('pointermove', (e) => {
   const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tick');
-  if (!el) return;
+  if (!el || !drag) return;
   const count = +el.dataset.count;
-  if (!drag) return;
   if (drag.seen.has(count)) return;
   drag.seen.add(count);
   state.focus = count;
   const before = state.undo.length;
-  paint(count, drag.tool, drag.glitch, { merge: drag.recorded });
+  paint(count, drag.mode, { merge: drag.recorded });
   if (state.undo.length > before) drag.recorded = true;
 });
 
@@ -417,9 +500,7 @@ editor.addEventListener('click', (e) => {
   const el = e.target.closest('.tick');
   if (!el || e.detail !== 0) return;
   const count = +el.dataset.count;
-  const code = segment().inputs[count] || '';
-  const tool = state.tool !== 'glitch' && modeOf(code) === state.tool ? 'run' : state.tool;
-  paint(count, tool, !code.includes('g'));
+  paint(count, modeOf(segment().inputs[count]) === 'walk' ? 'run' : 'walk');
 });
 
 window.addEventListener('keydown', (e) => {
@@ -434,8 +515,6 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const tool = { w: 'walk', g: 'glitch' }[key];
-  if (tool) setTool(tool);
   if ((key === 'arrowright' || key === 'arrowleft') && e.target.classList.contains('tick')) {
     e.preventDefault();
     const next = +e.target.dataset.count + (key === 'arrowright' ? 2 : -2);
@@ -451,8 +530,12 @@ $('#add-segment').onclick = () => change(() => {
   state.current = s.id;
 });
 $('#new-route').onclick = () => { $('#new-dialog').showModal(); };
-$('#new-blank').onclick = () => { $('#new-dialog').close(); replaceRoute(newRoute(), 'Blank route created. Ctrl+Z brings back the previous one.'); };
-$('#new-sheet').onclick = () => { $('#new-dialog').close(); replaceRoute(structuredClone(defaultRoute), 'No Slots route loaded. Ctrl+Z brings back the previous one.'); };
+const fromDialog = (make, message) => () => { $('#new-dialog').close(); addRoute(make(), message); };
+$('#new-copy').onclick = fromDialog(() => structuredClone(state.route), 'Route duplicated.');
+$('#new-blank').onclick = fromDialog(newRoute, 'Blank route added.');
+$('#new-sheet').onclick = fromDialog(() => structuredClone(defaultRoute), 'No Slots route added.');
+$('#route-select').onchange = (e) => switchRoute(e.target.value);
+$('#delete-route').onclick = deleteRoute;
 $('#save-file').onclick = saveFile;
 $('#download-notes').onclick = () => download(`${slug()}.txt`, 'text/plain', notesToText(state.route, state.results));
 $('#open-file').onclick = () => $('#file').click();
