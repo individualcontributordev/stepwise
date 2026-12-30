@@ -6,6 +6,8 @@ import {
   screenActions, notesToText, walkSteps, routeTotals, totalsText, arrangeScreens, materiaOf,
 } from './route.js';
 
+// Publishing replaces 'dev' with the commit this copy was built from (.github/workflows/publish.yml).
+const BUILD = 'dev';
 const STORE = 'stepwise.v2';
 const OLD_STORE = 'stepwise.v1';
 const $ = (sel) => document.querySelector(sel);
@@ -734,6 +736,12 @@ window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => { e.preventDefault(); openFile(e.dataTransfer?.files[0]); });
 
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+if (BUILD !== 'dev') {
+  $('#build').replaceChildren(h('a', {
+    href: `https://github.com/individualcontributordev/stepwise/commit/${BUILD}`, target: '_blank', rel: 'noopener',
+  }, BUILD));
+}
 
 load();
 render();

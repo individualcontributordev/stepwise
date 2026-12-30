@@ -26,7 +26,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: git push origin HEAD:gh-pages
+      # The site shows which commit it was built from. gh-pages holds only this generated commit on top
+      # of main, so it is overwritten each time.
+      - name: Stamp the build and publish
+        run: |
+          sed -i "s/^const BUILD = 'dev';/const BUILD = '${GITHUB_SHA::7}';/" js/app.js
+          grep -q "^const BUILD = '${GITHUB_SHA::7}';" js/app.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "Build ${GITHUB_SHA::7}"
+          git push --force origin HEAD:gh-pages
       # A push made by a workflow does not start a Pages build by itself.
       - run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
         env:
