@@ -54,7 +54,7 @@ export function annotateFormations(route, results) {
     for (const t of results.get(seg.id).ticks) {
       if (!t.battle || t.glitch) continue;
       const area = seg.screens[t.screen - 1]?.area;
-      if (!state || !data.areas[area]) { state = null; continue; }
+      if (!state || !data.areas[area]?.normal.length) { state = null; continue; }
       const next = nextFormation(area, state);
       t.formation = next.id;
       t.enemies = data.names[next.id] || `Formation ${next.id}`;

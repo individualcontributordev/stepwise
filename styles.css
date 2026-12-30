@@ -73,6 +73,7 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .screen.lifted { opacity: .5; }
 .screen.drop-before { box-shadow: 0 -6px 0 var(--walk); }
 .screen.drop-after { box-shadow: 0 6px 0 var(--walk); }
+.field input[readonly] { opacity: .6; cursor: default; border-style: dashed; }
 .screen-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 8px; }
 .screen-head h2 { min-width: 76px; }
 .screen-name { min-width: 140px; font-weight: 600; }
