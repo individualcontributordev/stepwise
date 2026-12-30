@@ -4,6 +4,11 @@ import data from './formation-data.js';
 
 export const AREAS = Object.keys(data.areas).sort((a, b) => data.areas[a].field[0] - data.areas[b].field[0]);
 
+/** The encounter value the game uses for an area (4096 / the field's encounter rate), or null. */
+export function encounterValueOf(area) {
+  return data.areas[area]?.enc ?? null;
+}
+
 /** The game's field for an area, as "119 nrthmk", or '' if the area is not set. */
 export function fieldOf(area) {
   return data.areas[area] ? data.areas[area].field.join(' ') : '';

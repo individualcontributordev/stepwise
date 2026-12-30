@@ -1,6 +1,6 @@
 import { simulate, simulateRoute } from './engine.js';
 import defaultRoute from './default-route.js';
-import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf } from './formations.js';
+import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf, encounterValueOf } from './formations.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
   screenActions, notesToText, walkSteps, routeTotals, totalsText, arrangeScreens,
@@ -336,12 +336,16 @@ function renderScreen(seg, res, screen, i) {
         : h('li', {}, ticks.length ? 'Run' : '')),
       state.editing ? h('div', { class: 'screen-fields' },
         h('label', { class: 'field', title: 'Which encounter table this screen uses' }, h('span', {}, 'Area'),
-          h('select', { 'data-key': `area-${seg.id}-${i}`, onchange: (e) => change(() => set('area')(e.target.value)) },
+          h('select', { 'data-key': `area-${seg.id}-${i}`, onchange: (e) => change(() => {
+            set('area')(e.target.value);
+            const enc = encounterValueOf(e.target.value);
+            if (enc !== null) set('enc')(enc);
+          }) },
             h('option', { value: '' }, 'Not set'),
             AREAS.map((name) => h('option', { value: name, selected: name === screen.area }, name.startsWith(fieldName(name)) ? fieldOf(name) + name.slice(fieldName(name).length) : `${fieldOf(name)}: ${name}`)))),
         distInput(`dist-${seg.id}-${i}`, screen.dist, set('dist'), 'Distance', 'Distance when running, for example 46 7/8'),
         distInput(`adj-${seg.id}-${i}`, screen.adj, set('adj'), 'Adjust', 'Extra or saved distance'),
-        distInput(`enc-${seg.id}-${i}`, screen.enc, (v) => set('enc')(Math.max(0, v)), 'Encounter', 'Encounter value of the screen. 0 means no battles.'),
+        distInput(`enc-${seg.id}-${i}`, screen.enc, (v) => set('enc')(Math.max(0, v)), 'Encounter', 'Filled in when you choose an area. 0 means no battles.'),
         h('button', {
           class: 'icon', 'aria-label': `Remove ${screenName(screen, i)}`,
           onclick: () => rearrange(seg.screens.map((_, k) => k).filter((k) => k !== i)),
