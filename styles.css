@@ -75,6 +75,15 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .screen.drop-after { box-shadow: 0 6px 0 var(--walk); }
 .field input[readonly] { opacity: .6; cursor: default; border-style: dashed; }
 .tag.materia { border-color: var(--walk); color: var(--walk); }
+.materia-toggle { min-width: 100px; }
+.materia-toggle.equipped { border-color: var(--walk); color: var(--walk); }
+.materia-panel { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin: 0 0 10px; max-width: 460px; }
+.materia-grid { display: grid; grid-template-columns: max-content 1fr 1fr; gap: 6px 10px; align-items: center; }
+.materia-grid select { width: 100%; }
+.materia-grid select.equipped { border-color: var(--walk); color: var(--walk); }
+.materia-name { font-weight: 600; font-size: 13px; }
+.materia-effect { margin: 10px 0; font-size: 13px; color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .screen-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 8px; }
 .screen-head h2 { min-width: 76px; }
 .screen-name { min-width: 140px; font-weight: 600; }

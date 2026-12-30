@@ -24,13 +24,28 @@ export const RNG = [
 export const MAX_COUNT = 4000;
 
 /**
- * How strongly danger counts towards a fight on a screen, in sixteenths (16 is normal).
- * Enemy Lure adds and Enemy Away takes off, by materia level (0 is not equipped). The figures are
- * from the game's materia table; Master has none of its own there and is taken to equal level 2.
+ * The encounter materia a screen can hold, two copies of each, and what each level is worth.
+ * The figures are from the game's materia table. Lure and Away count in sixteenths of the normal chance
+ * of a fight (Master has no figure of its own there and is taken to equal level 2). Pre-Emptive adds
+ * to the roll, out of 256, below which a fight is pre-emptive.
  */
-const MATERIA_EFFECT = [0, 7, 14, 14];
+export const MATERIA = [
+  { name: 'Enemy Lure', keys: ['lure', 'lure2'], levels: ['Off', 'Level 1', 'Level 2', 'Master'], values: [0, 7, 14, 14] },
+  { name: 'Enemy Away', keys: ['away', 'away2'], levels: ['Off', 'Level 1', 'Level 2', 'Master'], values: [0, 7, 14, 14] },
+  {
+    name: 'Pre-Emptive', keys: ['preempt', 'preempt2'],
+    levels: ['Off', 'Level 1', 'Level 2', 'Level 3', 'Level 4', 'Master'], values: [0, 16, 22, 28, 34, 48],
+  },
+];
+
+const total = (screen, { keys, values }) => keys.reduce((sum, key) => sum + (values[+screen?.[key] || 0] || 0), 0);
+
+/** Sixteenths of the normal chance of a fight on a screen, held between an eighth and double. */
 export const lureValue = (screen) =>
-  16 + (MATERIA_EFFECT[+screen?.lure || 0] || 0) - (MATERIA_EFFECT[+screen?.away || 0] || 0);
+  Math.min(32, Math.max(2, 16 + total(screen, MATERIA[0]) - total(screen, MATERIA[1])));
+
+/** The pre-emptive roll on a screen: 16 normally, up to 85. */
+export const preemptChance = (screen) => Math.min(85, 16 + total(screen, MATERIA[2]));
 
 const mod = (a, b) => a - b * Math.floor(a / b);
 const frac = (v) => mod(v, 1);
@@ -41,13 +56,6 @@ const fromUnits = (u) => Math.trunc(u / 8) * 2 + (u - Math.trunc(u / 8) * 8) / 8
 const addDist = (a, b) =>
   Math.trunc(Math.trunc(a) / 2 + Math.trunc(b) / 2 + frac(a) + frac(b)) * 2 + mod(frac(a) + frac(b), 1);
 const walkPart = (n) => 2 * Math.trunc(n / 8) + mod(n, 8) / 8;
-
-/**
- * The roll, out of 256, below which a fight is pre-emptive: 16 normally, plus the Pre-Emptive materia's
- * value for its level (from the game's materia table), up to 85.
- */
-const PREEMPT_BONUS = [0, 16, 22, 28, 34, 48];
-export const preemptChance = (screen) => Math.min(85, 16 + (PREEMPT_BONUS[+screen?.preempt || 0] || 0));
 
 export function parseCode(code = '') {
   const c = String(code).toLowerCase().slice(0, 3).split('');

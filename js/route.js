@@ -1,6 +1,6 @@
 // Route documents: creating, validating, saving, and turning them into run notes.
 
-import { simulate } from './engine.js';
+import { simulate, MATERIA } from './engine.js';
 
 export const FORMAT = 'stepwise-route';
 
@@ -20,8 +20,17 @@ export const newRoute = () => ({
 const text = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');
 const number = (v, min, max) => (Number.isFinite(+v) ? Math.min(max, Math.max(min, +v)) : 0);
 
-/** 0 (not equipped) to 3 (Master). Files from when this was a checkbox say true, which was level 1. */
-const materiaLevel = (v) => (v === true ? 1 : [1, 2, 3].includes(v) ? v : 0);
+/** Each materia slot's level, 0 when empty. Files from when Lure and Away were checkboxes say true: level 1. */
+function materiaSlots(screen) {
+  const slots = {};
+  for (const { keys, levels } of MATERIA) {
+    for (const key of keys) {
+      const v = screen?.[key] === true ? 1 : screen?.[key];
+      slots[key] = Number.isInteger(v) && v > 0 && v < levels.length ? v : 0;
+    }
+  }
+  return slots;
+}
 
 /** Rebuild an untrusted route from scratch so only expected fields and ranges get through. */
 export function sanitizeRoute(data) {
@@ -60,9 +69,7 @@ export function sanitizeRoute(data) {
         dist: number(f?.dist, 0, 2000),
         adj: number(f?.adj, -2000, 2000),
         enc: number(f?.enc, 0, 100000),
-        lure: materiaLevel(f?.lure),
-        away: materiaLevel(f?.away),
-        preempt: [1, 2, 3, 4, 5].includes(f?.preempt) ? f.preempt : 0,
+        ...materiaSlots(f),
       })),
     };
   });
@@ -119,12 +126,11 @@ export function parseDist(input) {
 export const screenName = (screen, i) => screen.name || `Screen ${i + 1}`;
 
 /** The encounter materia equipped on a screen, by name. */
-export const MATERIA_LEVELS = ['Off', 'Level 1', 'Level 2', 'Master'];
-export const PREEMPT_LEVELS = ['Off', 'Level 1', 'Level 2', 'Level 3', 'Level 4', 'Master'];
-export const materiaOf = (screen) => [
-  ['Enemy Lure', screen.lure, MATERIA_LEVELS], ['Enemy Away', screen.away, MATERIA_LEVELS],
-  ['Pre-Emptive', screen.preempt, PREEMPT_LEVELS],
-].filter(([, level]) => level).map(([name, level, levels]) => `${name} (${levels[level]})`);
+/** The materia equipped on a screen, one entry per kind, such as "Enemy Lure (Level 1 + Master)". */
+export const materiaOf = (screen) => MATERIA.flatMap(({ name, keys, levels }) => {
+  const held = keys.filter((key) => screen[key]).map((key) => levels[screen[key]]);
+  return held.length ? [`${name} (${held.join(' + ')})`] : [];
+});
 
 // One walking step in game is 4 StepID. A tick (one square) is 2 StepID, which is one running step.
 const STEPID_PER_WALK_STEP = 4;

@@ -1,9 +1,9 @@
-import { simulate, simulateRoute } from './engine.js';
+import { simulate, simulateRoute, lureValue, preemptChance, MATERIA } from './engine.js';
 import defaultRoute from './default-route.js';
 import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf, encounterValueOf } from './formations.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
-  screenActions, notesToText, walkSteps, routeTotals, totalsText, arrangeScreens, materiaOf, MATERIA_LEVELS, PREEMPT_LEVELS,
+  screenActions, notesToText, walkSteps, routeTotals, totalsText, arrangeScreens, materiaOf,
 } from './route.js';
 
 const STORE = 'stepwise.v2';
@@ -27,7 +27,7 @@ function h(tag, props, ...kids) {
 
 const state = {
   routes: [], id: null, route: null, current: null, focus: 2, undo: [], redo: [], results: null,
-  editing: false, openFight: null,
+  editing: false, openFight: null, openMateria: null,
 };
 const histories = new Map();
 
@@ -51,7 +51,7 @@ function activate(entry) {
   if (state.id) histories.set(state.id, { undo: state.undo, redo: state.redo });
   const past = histories.get(entry.id) || { undo: [], redo: [] };
   Object.assign(state, {
-    id: entry.id, route: entry.route, current: entry.current, focus: 2, openFight: null, undo: past.undo, redo: past.redo,
+    id: entry.id, route: entry.route, current: entry.current, focus: 2, openFight: null, openMateria: null, undo: past.undo, redo: past.redo,
   });
 }
 
@@ -319,12 +319,78 @@ function encInput(seg, screen, i, set) {
   return field;
 }
 
-const materiaTags = (screen) => materiaOf(screen).map((name) => h('span', { class: 'tag materia' }, name));
+const materiaTags = (screen) => materiaOf(screen).map((name) => h('span', { class: 'tag materia', title: materiaEffect(screen) }, name));
 
-function materiaBox(seg, screen, i, key, label, levels = MATERIA_LEVELS) {
-  return h('label', { class: 'field', title: `Level of the ${label} materia equipped on this screen` }, h('span', {}, label),
-    h('select', { 'data-key': `${key}-${seg.id}-${i}`, onchange: (e) => change(() => { segment().screens[i][key] = +e.target.value; }) },
-      levels.map((name, level) => h('option', { value: level, selected: level === (+screen[key] || 0) }, name))));
+const percent = (part, whole) => `${Math.round((100 * part) / whole)}%`;
+
+/** What a screen's materia add up to, in words. */
+const materiaEffect = (screen) =>
+  `Chance of a fight ${percent(lureValue(screen), 16)} · pre-emptive ${percent(preemptChance(screen), 256)}`;
+
+function materiaButton(seg, screen, i) {
+  const key = `${seg.id}:${i}`;
+  const count = MATERIA.flatMap((m) => m.keys).filter((key2) => screen[key2]).length;
+  return h('div', { class: 'field' }, h('span', {}, 'Materia'),
+    h('button', {
+      class: 'materia-toggle' + (count ? ' equipped' : ''), 'data-key': `materia-${seg.id}-${i}`,
+      'aria-expanded': String(state.openMateria === key),
+      onclick: () => { state.openMateria = state.openMateria === key ? null : key; render(); },
+    }, count ? `${count} equipped` : 'None'));
+}
+
+function materiaPanel(seg, screen, i) {
+  if (state.openMateria !== `${seg.id}:${i}`) return null;
+  const slots = MATERIA.flatMap((m) => m.keys);
+  const below = seg.screens.length - i - 1;
+  const fill = (values, from, to) => change(() => {
+    for (const other of segment().screens.slice(from, to)) Object.assign(other, values);
+  });
+  return h('fieldset', { class: 'materia-panel' }, h('legend', { class: 'sr-only' }, `Materia on ${screenName(screen, i)}`),
+    h('div', { class: 'materia-grid' },
+      h('span', {}), h('span', { class: 'hint' }, 'First'), h('span', { class: 'hint' }, 'Second copy'),
+      MATERIA.flatMap(({ name, keys, levels }) => [h('span', { class: 'materia-name' }, name),
+        ...keys.map((key, copy) => h('select', {
+          'data-key': `${key}-${seg.id}-${i}`, 'aria-label': `${name}, ${copy ? 'second copy' : 'first copy'}`,
+          class: screen[key] ? 'equipped' : '',
+          onchange: (e) => fill({ [key]: +e.target.value }, i, i + 1),
+        }, levels.map((label, level) => h('option', { value: level, selected: level === (screen[key] || 0) }, label))))])),
+    h('p', { class: 'materia-effect', 'aria-live': 'polite' }, materiaEffect(screen)),
+    h('div', { class: 'row' },
+      below ? h('button', {
+        'data-key': `materia-copy-${seg.id}-${i}`,
+        onclick: () => {
+          fill(Object.fromEntries(slots.map((key) => [key, screen[key] || 0])), i + 1);
+          toast(`Materia copied to ${below} ${below === 1 ? 'screen' : 'screens'} below. Undo reverses it.`);
+        },
+      }, `Copy to the ${below} ${below === 1 ? 'screen' : 'screens'} below`) : null,
+      h('button', {
+        'data-key': `materia-clear-${seg.id}-${i}`, disabled: !materiaOf(screen).length,
+        onclick: () => fill(Object.fromEntries(slots.map((key) => [key, 0])), i, i + 1),
+      }, 'Remove all')));
+}
+
+const areaLabel = (name) => (name.startsWith(fieldName(name))
+  ? fieldOf(name) + name.slice(fieldName(name).length) : `${fieldOf(name)}: ${name}`);
+
+/** The area list is long, so each screen's is filled only when someone goes to use it. */
+function areaSelect(seg, screen, i, set) {
+  const option = (name) => h('option', { value: name, selected: name === screen.area }, name ? areaLabel(name) : 'Not set');
+  const select = h('select', {
+    'data-key': `area-${seg.id}-${i}`,
+    onchange: (e) => change(() => {
+      set('area')(e.target.value);
+      const enc = encounterValueOf(e.target.value);
+      if (enc !== null) set('enc')(enc);
+    }),
+  }, option(''), screen.area ? option(screen.area) : null);
+  const fill = () => {
+    if (select.dataset.filled) return;
+    select.dataset.filled = 'true';
+    select.replaceChildren(option(''), ...AREAS.map(option));
+  };
+  select.addEventListener('pointerdown', fill);
+  select.addEventListener('focus', fill);
+  return select;
 }
 
 function renderScreen(seg, res, screen, i) {
@@ -359,23 +425,16 @@ function renderScreen(seg, res, screen, i) {
         : h('li', {}, ticks.length ? 'Run' : '')),
       state.editing ? h('div', { class: 'screen-fields' },
         h('label', { class: 'field', title: 'Which encounter table this screen uses' }, h('span', {}, 'Area'),
-          h('select', { 'data-key': `area-${seg.id}-${i}`, onchange: (e) => change(() => {
-            set('area')(e.target.value);
-            const enc = encounterValueOf(e.target.value);
-            if (enc !== null) set('enc')(enc);
-          }) },
-            h('option', { value: '' }, 'Not set'),
-            AREAS.map((name) => h('option', { value: name, selected: name === screen.area }, name.startsWith(fieldName(name)) ? fieldOf(name) + name.slice(fieldName(name).length) : `${fieldOf(name)}: ${name}`)))),
+          areaSelect(seg, screen, i, set)),
         distInput(`dist-${seg.id}-${i}`, screen.dist, set('dist'), 'Distance', 'Distance when running, for example 46 7/8'),
         distInput(`adj-${seg.id}-${i}`, screen.adj, set('adj'), 'Adjust', 'Extra or saved distance'),
         encInput(seg, screen, i, set),
-        materiaBox(seg, screen, i, 'lure', 'Enemy Lure'),
-        materiaBox(seg, screen, i, 'away', 'Enemy Away'),
-        materiaBox(seg, screen, i, 'preempt', 'Pre-Emptive', PREEMPT_LEVELS),
+        materiaButton(seg, screen, i),
         h('button', {
           class: 'icon', 'aria-label': `Remove ${screenName(screen, i)}`,
           onclick: () => rearrange(seg.screens.map((_, k) => k).filter((k) => k !== i)),
         }, 'Remove')) : null),
+    state.editing ? materiaPanel(seg, screen, i) : null,
     ticks.length ? h('div', { class: 'ticks' }, ticks.map((t) => renderTick(seg, res, t))) : null,
     renderFights(seg, res, i, ticks));
 }
