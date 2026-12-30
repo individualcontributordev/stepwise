@@ -271,7 +271,8 @@ function renderMain() {
   const toolbar = h('div', { class: 'toolbar' },
     h('span', { class: 'hint' }, 'Click or drag squares to mark walking. Click a fight below a screen to lock or skip it.'),
     h('span', { class: 'legend' }, ['walk', 'battle', 'glitch'].flatMap((kind) => [
-      h('i', { class: 'swatch ' + kind }), { walk: 'Walking', battle: 'Fight', glitch: 'Skipped' }[kind]])));
+      h('i', { class: 'swatch ' + kind }), { walk: 'Walking', battle: 'Fight', glitch: 'Skipped' }[kind]]),
+    h('b', { class: 'key' }, 'P'), 'Pre-emptive', h('b', { class: 'key' }, 'S'), 'Skippable'));
 
   const screens = seg.screens.map((screen, i) => renderScreen(seg, res, screen, i)).filter(Boolean);
   const warn = res.settled ? '' : h('p', { class: 'warning' },
@@ -312,7 +313,7 @@ function renderScreen(seg, res, screen, i) {
           class: 'icon', 'aria-label': `Remove ${screenName(screen, i)}`,
           onclick: () => change(() => { segment().screens.splice(i, 1); }),
         }, 'Remove')) : null),
-    ticks.length ? h('div', { class: 'ticks' }, ticks.map(renderTick)) : null,
+    ticks.length ? h('div', { class: 'ticks' }, ticks.map((t) => renderTick(seg, res, t))) : null,
     renderFights(seg, res, i, ticks));
 }
 
@@ -398,12 +399,16 @@ function tickLabel(t) {
     (t.battle ? (t.glitch ? ', battle menu glitched' : ', battle') : '') + (t.enemies ? `: ${t.enemies}` : '');
 }
 
-function renderTick(t) {
+function renderTick(seg, res, t) {
+  const live = t.battle && !t.glitch;
+  const pre = live && t.preemptive;
+  const skippable = live && skipWorks(seg, res, t.count) === true;
+  const label = tickLabel(t) + (pre ? ', pre-emptive' : '') + (skippable ? ', skippable' : '');
   return h('button', {
     class: ['tick', t.walk ? 'walk' : 'run', t.battle && (t.glitch ? 'glitched' : 'battle'),
-      !t.battle && t.glitch && 'armed'].filter(Boolean).join(' '),
+      !t.battle && t.glitch && 'armed', pre && 'pre', skippable && 'skippable'].filter(Boolean).join(' '),
     'data-count': t.count, 'data-key': 'tick-' + t.count, tabindex: t.count === state.focus ? '0' : '-1',
-    'aria-label': tickLabel(t), title: tickLabel(t),
+    'aria-label': label, title: label,
   }, String(t.stepid));
 }
 
