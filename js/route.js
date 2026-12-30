@@ -170,7 +170,12 @@ export function notesToText(route, results) {
         });
       });
       events.sort((a, b) => a.at - b.at).forEach((e) => lines.push(`  ${e.text}`));
-      if (ticks.length) lines.push(`  ${screenName(screen, i)} exit: StepID ${ticks[ticks.length - 1].stepid}`);
+      if (ticks.length) {
+        lines.push(`  ${screenName(screen, i)} exit: StepID ${ticks[ticks.length - 1].stepid}`);
+      } else {
+        const before = res.ticks.filter((t) => t.screen <= i).pop();
+        lines.push(`  ${screenName(screen, i)}: not live, StepID stays at ${before ? before.stepid : res.start.stepid}`);
+      }
     });
     if (lines.length) out.push('', seg.name.toUpperCase(), ...lines);
   }
