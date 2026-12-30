@@ -79,6 +79,8 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; touch-action: none; user-select: none; }
 .tick { height: 34px; padding: 0; border-radius: 6px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); background: #0d1426; }
 .tick.walk { background: var(--walk); border-color: var(--walk); color: #04211b; font-weight: 700; }
+.lock { margin-left: 8px; padding: 0 8px; font-size: 11px; }
+.lock[aria-pressed="true"] { background: var(--glitch); border-color: var(--glitch); color: #2b1c00; font-weight: 700; }
 .tick.armed { border-top: 3px solid var(--glitch); }
 .tick.battle { background: var(--battle); border-color: #ffb3ba; color: #2b0409; font-weight: 700; }
 .tick.glitched { background: var(--glitch); border-color: var(--glitch); color: #2b1c00; font-weight: 700; }

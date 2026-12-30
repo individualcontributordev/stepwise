@@ -1,5 +1,6 @@
 import { simulateRoute } from './engine.js';
 import defaultRoute from './default-route.js';
+import { AREAS, annotateFormations, brokenLocks, enemiesOf } from './formations.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
   screenActions, notesToText, walkSteps,
@@ -47,10 +48,19 @@ const segment = () =>
   state.route.segments.find((s) => s.id === state.current) || state.route.segments[0];
 
 /** Every change to the route goes through here so it can be undone. */
-function change(mutate, { merge = false } = {}) {
+const solve = (route) => annotateFormations(route, simulateRoute(route));
+
+function change(mutate, { merge = false, keepLocks = false } = {}) {
   const before = JSON.stringify(state.route);
+  const wasBroken = keepLocks ? brokenLocks(state.route, solve(state.route)).length : 0;
   mutate();
   if (JSON.stringify(state.route) === before) return;
+  if (keepLocks && brokenLocks(state.route, solve(state.route)).length > wasBroken) {
+    state.route = JSON.parse(before);
+    toast('That would move a locked fight. Unlock it first to make this change.');
+    render();
+    return;
+  }
   if (!merge) state.undo.push(before);
   if (state.undo.length > 100) state.undo.shift();
   state.redo = [];
@@ -90,14 +100,14 @@ function paint(count, tool, glitchValue, opts) {
     const glitch = code.includes('g');
     if (tool === 'glitch') setCode(seg, count, modeOf(code), glitchValue);
     else setCode(seg, count, tool, glitch);
-  }, opts);
+  }, { ...opts, keepLocks: true });
 }
 
 /* ---------- rendering ---------- */
 
 function render() {
   if (!state.route.segments.some((s) => s.id === state.current)) state.current = state.route.segments[0].id;
-  state.results = simulateRoute(state.route);
+  state.results = solve(state.route);
   persist();
 
   const active = document.activeElement;
@@ -220,7 +230,7 @@ function renderMain() {
   const warn = res.settled ? '' : h('p', { class: 'warning' },
     'These walking choices never settle on one answer. Change a square near the end of a screen.');
 
-  $('#editor').replaceChildren(header, settings, toolbar, warn, ...screens,
+  $('#editor').replaceChildren(header, settings, toolbar, warn, ...lockWarnings(), ...screens,
     editing
       ? h('button', { class: 'add-screen', onclick: () => change(() => { segment().screens.push(newScreen()); }) }, '+ Add screen')
       : screens.length ? '' : h('p', { class: 'hint' }, 'No screens with distance yet. Choose "Edit screens" to add one.'));
@@ -240,9 +250,13 @@ function renderScreen(seg, res, screen, i) {
         })
         : h('h2', {}, screenName(screen, i)),
       h('ul', { class: 'actions-list' }, actions.length
-        ? actions.map((x) => h('li', { class: x.kind }, x.text))
+        ? actions.map((x) => h('li', { class: x.kind }, x.text, x.kind === 'battle' && x.tick.enemies ? lockButton(seg, i, x.tick) : null))
         : h('li', {}, ticks.length ? 'Run' : '')),
       state.editing ? h('div', { class: 'screen-fields' },
+        h('label', { class: 'field', title: 'Which encounter table this screen uses' }, h('span', {}, 'Area'),
+          h('select', { 'data-key': `area-${seg.id}-${i}`, onchange: (e) => change(() => set('area')(e.target.value)) },
+            h('option', { value: '' }, 'Not set'),
+            AREAS.map((name) => h('option', { value: name, selected: name === screen.area }, name)))),
         distInput(`dist-${seg.id}-${i}`, screen.dist, set('dist'), 'Distance', 'Distance when running, for example 46 7/8'),
         distInput(`adj-${seg.id}-${i}`, screen.adj, set('adj'), 'Adjust', 'Extra or saved distance'),
         distInput(`enc-${seg.id}-${i}`, screen.enc, (v) => set('enc')(Math.max(0, v)), 'Encounter', 'Encounter value of the screen. 0 means no battles.'),
@@ -253,9 +267,35 @@ function renderScreen(seg, res, screen, i) {
     ticks.length ? h('div', { class: 'ticks' }, ticks.map(renderTick)) : null);
 }
 
+const sameLock = (a, b) => a.segment === b.segment && a.screen === b.screen && a.stepid === b.stepid;
+
+function lockButton(seg, i, tick) {
+  const lock = { segment: seg.id, screen: i + 1, stepid: tick.stepid, formation: tick.formation };
+  const locked = (state.route.locks || []).some((l) => sameLock(l, lock));
+  return h('button', {
+    class: 'lock', 'aria-pressed': String(locked), 'data-key': `lock-${seg.id}-${tick.count}`,
+    title: locked ? 'Unlock this fight' : 'Keep this fight here: changes that would move it are refused',
+    onclick: () => change(() => {
+      const others = (state.route.locks || []).filter((l) => !sameLock(l, lock));
+      state.route.locks = locked ? others : [...others, lock];
+    }),
+  }, locked ? 'Locked' : 'Lock');
+}
+
+function lockWarnings() {
+  return brokenLocks(state.route, state.results).map((lock) => {
+    const seg = state.route.segments.find((s) => s.id === lock.segment);
+    return h('p', { class: 'warning' },
+      `Locked fight missing: ${enemiesOf(lock.formation)} at StepID ${lock.stepid}, ${seg?.name || 'a deleted segment'}. `,
+      h('button', {
+        onclick: () => change(() => { state.route.locks = state.route.locks.filter((l) => !sameLock(l, lock)); }),
+      }, 'Unlock'));
+  });
+}
+
 function tickLabel(t) {
   return `StepID ${t.stepid}, ${t.walk ? 'walk' : 'run'}` +
-    (t.battle ? (t.glitch ? ', battle menu glitched' : ', battle') : '');
+    (t.battle ? (t.glitch ? ', battle menu glitched' : ', battle') : '') + (t.enemies ? `: ${t.enemies}` : '');
 }
 
 function renderTick(t) {

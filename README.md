@@ -20,6 +20,9 @@ One square is 2 on the StepID counter: one running step. A walking step is 4, so
 The math and the included route's screen distances come from the community `RepmStepCount` spreadsheet. The engine was
 checked against Excel's results for all of its segments and for randomised walking and glitch inputs.
 
+Enemy formations come from the tables and method in AceZephyr's Final Fantasy VII Formation Router.
+Give a screen an area under "Edit screens" to see its enemies, and lock a fight to stop walking edits from moving it.
+
 Unofficial fan tool, not affiliated with Square Enix.
 
 ## Running locally

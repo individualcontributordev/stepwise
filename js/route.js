@@ -51,6 +51,7 @@ export function sanitizeRoute(data) {
       inputs,
       screens: (Array.isArray(s?.screens) ? s.screens : []).slice(0, 40).map((f) => ({
         name: text(f?.name, 80),
+        area: text(f?.area, 60),
         dist: number(f?.dist, 0, 2000),
         adj: number(f?.adj, -2000, 2000),
         enc: number(f?.enc, 0, 100000),
@@ -58,7 +59,10 @@ export function sanitizeRoute(data) {
     };
   });
   if (!segments.length) segments.push(newSegment());
-  return { format: FORMAT, version: 1, name: text(data.name, 120), author: text(data.author, 80), segments };
+  const locks = (Array.isArray(data.locks) ? data.locks : []).slice(0, 500)
+    .filter((l) => typeof l?.segment === 'string' && [l.screen, l.stepid, l.formation].every(Number.isInteger))
+    .map(({ segment, screen, stepid, formation }) => ({ segment: segment.slice(0, 40), screen, stepid, formation }));
+  return { format: FORMAT, version: 1, name: text(data.name, 120), author: text(data.author, 80), segments, locks };
 }
 
 /** "46.875" shown the way the sheet writes it: "46 7/8". */
@@ -111,8 +115,10 @@ export function screenActions(ticks) {
     if (!t.battle) return;
     actions.push({
       at: k + 0.5,
+      tick: t,
       kind: t.glitch ? 'glitch' : 'battle',
-      text: `${t.glitch ? 'Menu glitch' : 'Battle'} at StepID ${t.stepid}${t.preemptive && !t.glitch ? ' (pre-emptive)' : ''}`,
+      text: `${t.glitch ? 'Menu glitch' : 'Battle'} at StepID ${t.stepid}${t.preemptive && !t.glitch ? ' (pre-emptive)' : ''}` +
+        (t.enemies ? `: ${t.enemies}` : ''),
     });
   });
   return actions.sort((a, b) => a.at - b.at);
