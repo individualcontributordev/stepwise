@@ -79,6 +79,7 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; touch-action: none; user-select: none; }
 .tick { height: 34px; padding: 0; border-radius: 6px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); background: #0d1426; }
 .tick.walk { background: var(--walk); border-color: var(--walk); color: #04211b; font-weight: 700; }
+.field-id { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .fights { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
 .fight-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; text-align: left; border-left: 3px solid var(--battle); }
 .fight-step { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 84px; }

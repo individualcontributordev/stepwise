@@ -1,6 +1,6 @@
 import { simulate, simulateRoute } from './engine.js';
 import defaultRoute from './default-route.js';
-import { AREAS, annotateFormations, brokenLocks, enemiesOf } from './formations.js';
+import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf } from './formations.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
   screenActions, notesToText, walkSteps,
@@ -296,6 +296,7 @@ function renderScreen(seg, res, screen, i) {
           'aria-label': 'Screen name', onchange: (e) => change(() => set('name')(e.target.value)),
         })
         : h('h2', {}, screenName(screen, i)),
+      fieldOf(screen.area) ? h('span', { class: 'field-id', title: `Field ID and name (area: ${screen.area})` }, `Field ${fieldOf(screen.area)}`) : null,
       h('ul', { class: 'actions-list' }, actions.length
         ? actions.map((x) => h('li', { class: x.kind }, x.text))
         : h('li', {}, ticks.length ? 'Run' : '')),
@@ -303,7 +304,7 @@ function renderScreen(seg, res, screen, i) {
         h('label', { class: 'field', title: 'Which encounter table this screen uses' }, h('span', {}, 'Area'),
           h('select', { 'data-key': `area-${seg.id}-${i}`, onchange: (e) => change(() => set('area')(e.target.value)) },
             h('option', { value: '' }, 'Not set'),
-            AREAS.map((name) => h('option', { value: name, selected: name === screen.area }, name)))),
+            AREAS.map((name) => h('option', { value: name, selected: name === screen.area }, `${name} (${fieldOf(name)})`)))),
         distInput(`dist-${seg.id}-${i}`, screen.dist, set('dist'), 'Distance', 'Distance when running, for example 46 7/8'),
         distInput(`adj-${seg.id}-${i}`, screen.adj, set('adj'), 'Adjust', 'Extra or saved distance'),
         distInput(`enc-${seg.id}-${i}`, screen.enc, (v) => set('enc')(Math.max(0, v)), 'Encounter', 'Encounter value of the screen. 0 means no battles.'),

@@ -4,6 +4,11 @@ import data from './formation-data.js';
 
 export const AREAS = Object.keys(data.areas);
 
+/** The game's field for an area, as "119 nrthmk", or '' if the area is not set. */
+export function fieldOf(area) {
+  return data.areas[area] ? data.areas[area].field.join(' ') : '';
+}
+
 const roll = (i) => Math.floor(RNG[i % 256] / 4);
 const tables = new Map();
 
