@@ -412,7 +412,7 @@ $('#add-segment').onclick = () => change(() => {
 });
 $('#new-route').onclick = () => { $('#new-dialog').showModal(); };
 $('#new-blank').onclick = () => { $('#new-dialog').close(); replaceRoute(newRoute(), 'Blank route created. Ctrl+Z brings back the previous one.'); };
-$('#new-sheet').onclick = () => { $('#new-dialog').close(); replaceRoute(structuredClone(defaultRoute), 'Spreadsheet route loaded. Ctrl+Z brings back the previous one.'); };
+$('#new-sheet').onclick = () => { $('#new-dialog').close(); replaceRoute(structuredClone(defaultRoute), 'No Slots route loaded. Ctrl+Z brings back the previous one.'); };
 $('#save-file').onclick = saveFile;
 $('#download-notes').onclick = () => download(`${slug()}.txt`, 'text/plain', notesToText(state.route, state.results));
 $('#open-file').onclick = () => $('#file').click();

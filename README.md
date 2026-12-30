@@ -17,7 +17,7 @@ One square is 2 on the StepID counter: one running step. A walking step is 4, so
 
 ## Credit and accuracy
 
-The math and the included route come from the community `RepmStepCount` spreadsheet. The engine was
+The math and the included route's screen distances come from the community `RepmStepCount` spreadsheet. The engine was
 checked against Excel's results for all of its segments and for randomised walking and glitch inputs.
 
 Unofficial fan tool, not affiliated with Square Enix.
