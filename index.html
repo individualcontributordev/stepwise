@@ -14,12 +14,11 @@
     <div class="brand"><span class="mark" aria-hidden="true"></span>Stepwise</div>
     <input id="route-name" aria-label="Route name" placeholder="Route name">
     <div class="actions">
-      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
-      <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+      <button id="open-file" class="primary" title="Open a route file (or drop it anywhere)">Open route</button>
+      <button id="save-file" title="Download the route file to keep or share (Ctrl+S)">Save route</button>
+      <button id="download-notes" title="Download the battles and walking as a text file">Download notes</button>
       <button id="new-route">New</button>
-      <button id="open-file" title="Open a route file (or drop it anywhere)">Open</button>
-      <button id="save-file" title="Download the editable route file (Ctrl+S)">Save route file</button>
-      <button id="notes" class="primary">Run notes</button>
+      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
     </div>
     <input id="file" type="file" accept=".json,application/json" hidden>
   </header>
@@ -28,21 +27,11 @@
     <nav class="sidebar" aria-label="Segments">
       <div class="sidebar-head"><h2>Segments</h2><button id="add-segment">+ Add</button></div>
       <ol id="segments"></ol>
-      <p id="route-total" class="hint"></p>
     </nav>
 
     <main>
-      <div class="toolbar" role="toolbar" aria-label="Paint tool">
-        <button data-tool="run" title="R"><i class="swatch run"></i>Run</button>
-        <button data-tool="walk" title="W"><i class="swatch walk"></i>Walk</button>
-        <button data-tool="glitch" title="G"><i class="swatch glitch"></i>Menu glitch</button>
-        <span class="legend"><i class="swatch battle"></i>Battle <span aria-hidden="true">★</span> pre-emptive</span>
-      </div>
-      <p class="hint how">Each square is one walking step (2 on the StepID counter), labelled with its StepID. It fills as danger builds. Click or drag to mark how you move.</p>
       <div id="editor"></div>
     </main>
-
-    <aside id="inspector" aria-label="Details"></aside>
   </div>
 
   <dialog id="new-dialog" aria-labelledby="new-title">
@@ -53,21 +42,6 @@
       <button id="new-blank">Blank route</button>
       <button data-close>Cancel</button>
     </div>
-  </dialog>
-
-  <dialog id="notes-dialog" class="notes" aria-label="Run notes">
-    <div class="notes-bar">
-      <select id="notes-scope" aria-label="Which segments">
-        <option value="route">Whole route</option>
-        <option value="segment">This segment</option>
-      </select>
-      <input id="author" placeholder="Your runner name" aria-label="Author">
-      <button id="dl-md">Markdown</button>
-      <button id="dl-txt">Text</button>
-      <button id="print">Print / PDF</button>
-      <button data-close class="primary">Close</button>
-    </div>
-    <div id="notes-body"></div>
   </dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>

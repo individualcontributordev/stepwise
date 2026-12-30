@@ -95,61 +95,35 @@ function walkRuns(ticks) {
   return runs;
 }
 
-/** A structured version of the notes, shared by the on-screen preview and the downloads. */
-export function buildNotes(route, results, segmentIds) {
-  return route.segments.filter((s) => !segmentIds || segmentIds.has(s.id)).map((seg) => {
-    const res = results.get(seg.id);
-    const screens = seg.screens.map((screen, i) => {
-      const ticks = res.ticks.filter((t) => t.screen === i + 1);
-      const steps = [];
-      for (const r of walkRuns(ticks)) {
-        const count = r.to - r.from;
-        steps.push({
-          at: r.from,
-          kind: 'walk',
-          text: `Walk ${count} ${count === 1 ? 'step' : 'steps'} ` +
-            `${r.from ? `from StepID ${r.first.stepid}` : 'from the entrance'}`,
-        });
-      }
-      ticks.forEach((t, k) => {
-        if (!t.battle) return;
-        const where = `at StepID ${t.stepid}`;
-        steps.push(t.glitch
-          ? { at: k + 0.5, kind: 'glitch', text: `MENU GLITCH the battle ${where}` }
-          : { at: k + 0.5, kind: 'battle', text: `BATTLE ${where}${t.preemptive ? ' - pre-emptive' : ''}` });
-      });
-      steps.sort((a, b) => a.at - b.at);
-      return {
-        title: screenName(screen, i),
-        dist: screen.dist,
-        exit: res.screens[i].exit,
-        steps,
-        used: ticks.length > 0 || screen.dist > 0,
-      };
+/** What to do on one screen, in play order: walking stretches, battles and menu glitches. */
+export function screenActions(ticks) {
+  const actions = walkRuns(ticks).map((r) => ({
+    at: r.from,
+    kind: 'walk',
+    text: `Walk ${r.to - r.from} ${r.to - r.from === 1 ? 'step' : 'steps'} ` +
+      (r.from ? `from StepID ${r.first.stepid}` : 'from the entrance'),
+  }));
+  ticks.forEach((t, k) => {
+    if (!t.battle) return;
+    actions.push({
+      at: k + 0.5,
+      kind: t.glitch ? 'glitch' : 'battle',
+      text: `${t.glitch ? 'Menu glitch' : 'Battle'} at StepID ${t.stepid}${t.preemptive && !t.glitch ? ' (pre-emptive)' : ''}`,
     });
-    return {
-      name: seg.name, note: seg.note, save: seg.save, battles: res.battles, glitched: res.glitched,
-      start: res.start, end: res.end, screens: screens.filter((s) => s.used),
-    };
   });
+  return actions.sort((a, b) => a.at - b.at);
 }
 
-export function notesToMarkdown(route, notes) {
-  const out = [`# ${route.name}`];
-  if (route.author) out.push(`by ${route.author}`);
-  for (const seg of notes) {
-    out.push('', `## ${seg.name}`, `Start StepID ${seg.start.stepid} · battles ${seg.battles}` +
-      (seg.glitched ? ` · menu glitches ${seg.glitched}` : ''));
-    if (seg.note) out.push('', seg.note);
-    for (const screen of seg.screens) {
-      out.push('', `### ${screen.title} (exit StepID ${formatDist(screen.exit)})`);
-      if (screen.steps.length) for (const step of screen.steps) out.push(`- ${step.text}`);
-      else out.push('- Run through');
-    }
-    if (seg.save) out.push('', '**SAVE** at the end of this segment');
+export function notesToText(route, results) {
+  const out = [route.name];
+  for (const seg of route.segments) {
+    const res = results.get(seg.id);
+    out.push('', seg.name.toUpperCase());
+    seg.screens.forEach((screen, i) => {
+      const actions = screenActions(res.ticks.filter((t) => t.screen === i + 1));
+      if (actions.length) out.push(`  ${screenName(screen, i)}: ${actions.map((a) => a.text).join(', ')}`);
+    });
+    if (seg.save) out.push('  SAVE');
   }
   return out.join('\n') + '\n';
 }
-
-export const notesToText = (route, notes) =>
-  notesToMarkdown(route, notes).replace(/^#+ /gm, '').replace(/\*\*/g, '');

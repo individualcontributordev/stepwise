@@ -5,16 +5,13 @@ random battle before it happens, mark where you walk or menu glitch, and take th
 
 ## Using it
 
-1. Start from the included route, or choose **New → Blank route**.
-2. For each screen enter the **Distance** (StepID plus eighths, such as `46 7/8`) and the
-   **Encounter** value.
-3. Pick **Walk** or **Menu glitch** (keys `W`, `G`; `R` to run) and click or drag
-   over the step ticks. Each battle also offers a one-click delay when a short walk will do it.
-4. **Run notes** gives you printable, Markdown or text notes.
-5. **Save route file** downloads a `.stepwise.json` file. Another runner can open it, or drop it on
-   the page, and keep editing.
+1. **Open route** to load a route file (or drop it on the page).
+2. Each screen lists its battles and walking. Click or drag the squares to change where you walk;
+   `W` marks walking and `G` marks a menu glitch.
+3. **Edit screens** changes distances and encounter values, to build or adjust a route.
+4. **Save route** downloads the file to share. **Download notes** gives a plain text list for a run.
 
-Your work is also kept in your browser's local storage. Nothing is uploaded anywhere.
+Your work is kept in your browser's local storage. Nothing is uploaded anywhere.
 
 A walking step is counted as one square, or 2 on the StepID counter. That is an estimate from matching
 real route notes, not a documented game value.

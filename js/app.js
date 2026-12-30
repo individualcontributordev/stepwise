@@ -1,8 +1,8 @@
-import { simulate, simulateRoute } from './engine.js';
+import { simulateRoute } from './engine.js';
 import defaultRoute from './default-route.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
-  buildNotes, notesToMarkdown, notesToText,
+  screenActions, notesToText,
 } from './route.js';
 
 const STORE = 'stepwise.v1';
@@ -23,7 +23,7 @@ function h(tag, props, ...kids) {
   return el;
 }
 
-const state = { route: null, current: null, tool: 'walk', focus: 2, undo: [], redo: [], results: null };
+const state = { route: null, current: null, tool: 'walk', focus: 2, undo: [], redo: [], results: null, editing: false };
 
 function load() {
   try {
@@ -93,34 +93,6 @@ function paint(count, tool, glitchValue, opts) {
   }, opts);
 }
 
-const MAX_DELAY_STEPS = 30;
-
-/**
- * The fewest running ticks to walk, latest first, so no battle starts on this tick.
- * Plans that add battles or break an existing menu glitch are not offered.
- */
-function delayPlan(seg, res, count) {
-  const trial = structuredClone(seg);
-  const fights = res.battles + res.glitched;
-  let added = 0;
-  for (let c = count; c >= 2 && added < MAX_DELAY_STEPS; c -= 2) {
-    const code = trial.inputs[c] || '';
-    if (code.includes('x')) continue;
-    setCode(trial, c, 'walk', code.includes('g'));
-    added++;
-    const next = simulate(trial, res.start);
-    const tick = next.ticks[count / 2 - 1];
-    if ((!tick || !tick.battle) && next.battles + next.glitched <= fights && next.glitched >= res.glitched)
-      return { steps: added, inputs: trial.inputs };
-  }
-  return null;
-}
-
-function applyDelay(plan) {
-  change(() => { segment().inputs = plan.inputs; });
-  toast(`Added ${plan.steps} walking steps. Ctrl+Z to undo.`);
-}
-
 /* ---------- rendering ---------- */
 
 function render() {
@@ -134,10 +106,8 @@ function render() {
 
   if (document.activeElement !== $('#route-name')) $('#route-name').value = state.route.name;
   $('#undo').disabled = !state.undo.length;
-  $('#redo').disabled = !state.redo.length;
   renderSidebar();
   renderMain();
-  renderInspector();
 
   window.scrollTo(0, scroll);
   if (keep) document.querySelector(`[data-key="${CSS.escape(keep)}"]`)?.focus({ preventScroll: true });
@@ -160,13 +130,7 @@ function renderSidebar() {
   const list = $('#segments');
   if (active && (active.offsetTop < list.scrollTop || active.offsetTop > list.scrollTop + list.clientHeight - 40))
     list.scrollTop = active.offsetTop - list.clientHeight / 2;
-  const all = [...state.results.values()];
-  $('#route-total').textContent =
-    `${all.reduce((n, r) => n + r.battles, 0)} battles · ${all.reduce((n, r) => n + r.glitched, 0)} glitched`;
 }
-
-const stat = (label, value, tone) =>
-  h('div', { class: 'stat' + (tone ? ' ' + tone : '') }, h('b', {}, String(value)), h('span', {}, label));
 
 function field(label, props, hint) {
   return h('label', { class: 'field', title: hint }, h('span', {}, label), h('input', props));
@@ -199,162 +163,108 @@ function startFields(seg, res) {
     }, 'Leave blank to carry over from the previous segment'));
 }
 
+const walkingSteps = (res) => res.ticks.filter((t) => t.walk).length;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 function renderMain() {
   const seg = segment();
   const res = state.results.get(seg.id);
   const index = state.route.segments.indexOf(seg);
+  const editing = state.editing;
 
   const header = h('header', { class: 'segment-head' },
-    h('input', {
-      class: 'segment-title', 'data-key': 'title-' + seg.id, value: seg.name, 'aria-label': 'Segment name',
-      placeholder: 'Segment name', onchange: (e) => change(() => { segment().name = e.target.value; }),
-    }),
-    h('textarea', {
-      class: 'segment-note', 'data-key': 'note-' + seg.id, value: seg.note, rows: '1', 'aria-label': 'Segment notes',
-      placeholder: 'Notes for this segment (included in your run notes)',
-      onchange: (e) => change(() => { segment().note = e.target.value; }),
-    }),
-    h('div', { class: 'stats' },
-      stat('battles', res.battles, 'battle'),
-      stat('glitched', res.glitched, 'glitch'),
-      stat('StepID travelled', res.total),
-      stat('start StepID', res.start.stepid),
-      stat('end StepID', res.end.stepid),
-      stat('end offset', res.end.offset)),
-    h('details', { class: 'settings', open: state.settingsOpen, ontoggle: (e) => { state.settingsOpen = e.target.open; } },
-      h('summary', {}, 'Segment settings'),
-      h('div', { class: 'settings-grid' },
-        h('label', { class: 'field wide' }, h('span', {}, 'Continues from'),
-          h('select', {
-            'data-key': 'prev-' + seg.id,
-            onchange: (e) => change(() => { segment().prev = e.target.value || null; }),
-          },
-          h('option', { value: '' }, 'Nothing (fresh start)'),
-          state.route.segments.filter((s) => s.id !== seg.id)
-            .map((s) => h('option', { value: s.id, selected: s.id === seg.prev }, s.name)))),
-        startFields(seg, res),
-        h('label', { class: 'check' }, h('input', {
-          type: 'checkbox', checked: seg.save, 'data-key': 'save-' + seg.id,
-          onchange: (e) => change(() => { segment().save = e.target.checked; }),
-        }), 'Save at the end (resets danger and fraction)')),
-      h('div', { class: 'row' },
-        h('button', { onclick: () => moveSegment(-1), disabled: index === 0 }, 'Move up'),
-        h('button', { onclick: () => moveSegment(1), disabled: index === state.route.segments.length - 1 }, 'Move down'),
-        h('button', { onclick: duplicateSegment }, 'Duplicate'),
-        h('button', { onclick: () => change(() => { segment().inputs = {}; }) }, 'Clear walking and glitches'),
-        h('button', { class: 'danger', onclick: deleteSegment, disabled: state.route.segments.length === 1 }, 'Delete segment'))));
-
-  const screens = seg.screens.map((screen, i) => renderScreen(seg, res, screen, i));
-  const warn = res.settled ? null : h('p', { class: 'warning' },
-    'These walking choices never settle on one answer (the sheet has the same circular math). Change a tick near the end of a screen.');
-
-  $('#editor').replaceChildren(header, warn || '', ...screens,
+    editing
+      ? h('input', {
+        class: 'segment-title', 'data-key': 'title-' + seg.id, value: seg.name, 'aria-label': 'Segment name',
+        placeholder: 'Segment name', onchange: (e) => change(() => { segment().name = e.target.value; }),
+      })
+      : h('h1', { class: 'segment-title' }, seg.name || 'Unnamed segment'),
+    h('p', { class: 'summary' },
+      h('b', { class: 'battle' }, plural(res.battles, 'battle')),
+      h('b', { class: 'walk' }, plural(walkingSteps(res), 'walking step')),
+      res.glitched ? h('b', { class: 'glitch' }, plural(res.glitched, 'menu glitch').replace('glitchs', 'glitches')) : null),
     h('button', {
-      class: 'add-screen',
-      onclick: () => change(() => { segment().screens.push(newScreen()); }),
-    }, '+ Add screen'));
+      class: 'edit-toggle', 'aria-pressed': String(editing), 'data-key': 'edit',
+      onclick: () => { state.editing = !state.editing; render(); },
+    }, editing ? 'Done editing' : 'Edit screens'));
+
+  const settings = editing ? h('div', { class: 'settings' },
+    h('div', { class: 'settings-grid' },
+      h('label', { class: 'field wide' }, h('span', {}, 'Continues from'),
+        h('select', {
+          'data-key': 'prev-' + seg.id,
+          onchange: (e) => change(() => { segment().prev = e.target.value || null; }),
+        },
+        h('option', { value: '' }, 'Nothing (fresh start)'),
+        state.route.segments.filter((s) => s.id !== seg.id)
+          .map((s) => h('option', { value: s.id, selected: s.id === seg.prev }, s.name)))),
+      startFields(seg, res),
+      h('label', { class: 'check' }, h('input', {
+        type: 'checkbox', checked: seg.save, 'data-key': 'save-' + seg.id,
+        onchange: (e) => change(() => { segment().save = e.target.checked; }),
+      }), 'Save at the end')),
+    h('div', { class: 'row' },
+      h('button', { onclick: () => moveSegment(-1), disabled: index === 0 }, 'Move up'),
+      h('button', { onclick: () => moveSegment(1), disabled: index === state.route.segments.length - 1 }, 'Move down'),
+      h('button', { onclick: duplicateSegment }, 'Duplicate segment'),
+      h('button', { class: 'danger', onclick: deleteSegment, disabled: state.route.segments.length === 1 }, 'Delete segment'))) : '';
+
+  const toolbar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'What a click marks' },
+    h('span', { class: 'hint' }, 'Click or drag squares to mark'),
+    [['walk', 'Walking', 'W'], ['glitch', 'Menu glitch', 'G']].map(([tool, label, key]) => h('button', {
+      'data-tool': tool, title: key, 'aria-pressed': String(state.tool === tool), onclick: () => setTool(tool),
+    }, h('i', { class: 'swatch ' + tool }), label)),
+    h('span', { class: 'legend' }, h('i', { class: 'swatch battle' }), 'Battle'));
+
+  const screens = seg.screens.map((screen, i) => renderScreen(seg, res, screen, i)).filter(Boolean);
+  const warn = res.settled ? '' : h('p', { class: 'warning' },
+    'These walking choices never settle on one answer. Change a square near the end of a screen.');
+
+  $('#editor').replaceChildren(header, settings, toolbar, warn, ...screens,
+    editing
+      ? h('button', { class: 'add-screen', onclick: () => change(() => { segment().screens.push(newScreen()); }) }, '+ Add screen')
+      : screens.length ? '' : h('p', { class: 'hint' }, 'No screens with distance yet. Choose "Edit screens" to add one.'));
 }
 
 function renderScreen(seg, res, screen, i) {
   const ticks = res.ticks.filter((t) => t.screen === i + 1);
-  const result = res.screens[i];
+  if (!ticks.length && !state.editing) return null;
   const set = (key) => (v) => { segment().screens[i][key] = v; };
-  return h('section', { class: 'screen' + (ticks.length ? '' : ' empty') },
+  const actions = screenActions(ticks);
+  return h('section', { class: 'screen' },
     h('div', { class: 'screen-head' },
-      h('span', { class: 'screen-number' }, String(i + 1)),
-      h('input', {
-        class: 'screen-name', 'data-key': `name-${seg.id}-${i}`, value: screen.name, placeholder: screenName(screen, i),
-        'aria-label': 'Screen name', onchange: (e) => change(() => set('name')(e.target.value)),
-      }),
-      distInput(`dist-${seg.id}-${i}`, screen.dist, set('dist'), 'Distance', 'Steps spent on this screen when running, for example 46 7/8'),
-      distInput(`adj-${seg.id}-${i}`, screen.adj, set('adj'), 'Adjust', 'Extra or saved distance compared with the base distance'),
-      distInput(`enc-${seg.id}-${i}`, screen.enc, (v) => set('enc')(Math.max(0, v)), 'Encounter', 'Encounter value of the screen: danger added per step tick. 0 means no battles.'),
-      h('div', { class: 'exit', title: 'StepID you should have when leaving this screen' },
-        h('span', {}, 'exit'), h('b', {}, formatDist(result.exit))),
-      h('button', {
-        class: 'icon', title: 'Remove screen', 'aria-label': `Remove ${screenName(screen, i)}`,
-        onclick: () => change(() => { segment().screens.splice(i, 1); }),
-      }, '×')),
-    ticks.length
-      ? h('div', { class: 'ticks' }, ticks.map(renderTick))
-      : h('p', { class: 'hint' }, screen.dist ? 'Too short for a step tick.' : 'Enter a distance to see its step ticks.'));
+      state.editing
+        ? h('input', {
+          class: 'screen-name', 'data-key': `name-${seg.id}-${i}`, value: screen.name, placeholder: screenName(screen, i),
+          'aria-label': 'Screen name', onchange: (e) => change(() => set('name')(e.target.value)),
+        })
+        : h('h2', {}, screenName(screen, i)),
+      h('ul', { class: 'actions-list' }, actions.length
+        ? actions.map((x) => h('li', { class: x.kind }, x.text))
+        : h('li', {}, ticks.length ? 'Run' : '')),
+      state.editing ? h('div', { class: 'screen-fields' },
+        distInput(`dist-${seg.id}-${i}`, screen.dist, set('dist'), 'Distance', 'Distance when running, for example 46 7/8'),
+        distInput(`adj-${seg.id}-${i}`, screen.adj, set('adj'), 'Adjust', 'Extra or saved distance'),
+        distInput(`enc-${seg.id}-${i}`, screen.enc, (v) => set('enc')(Math.max(0, v)), 'Encounter', 'Encounter value of the screen. 0 means no battles.'),
+        h('button', {
+          class: 'icon', 'aria-label': `Remove ${screenName(screen, i)}`,
+          onclick: () => change(() => { segment().screens.splice(i, 1); }),
+        }, 'Remove')) : null),
+    ticks.length ? h('div', { class: 'ticks' }, ticks.map(renderTick)) : null);
 }
 
 function tickLabel(t) {
   return `StepID ${t.stepid}, ${t.walk ? 'walk' : 'run'}` +
-    (t.battle ? (t.glitch ? ', battle menu glitched' : ', battle') : '') + (t.preemptive ? ', pre-emptive window' : '');
+    (t.battle ? (t.glitch ? ', battle menu glitched' : ', battle') : '');
 }
 
 function renderTick(t) {
-  const fill = Math.min(100, Math.round((t.danger / t.threshold) * 100));
   return h('button', {
     class: ['tick', t.walk ? 'walk' : 'run', t.battle && (t.glitch ? 'glitched' : 'battle'),
-      !t.battle && t.glitch && 'armed', t.count === state.focus && 'focus'].filter(Boolean).join(' '),
+      !t.battle && t.glitch && 'armed'].filter(Boolean).join(' '),
     'data-count': t.count, 'data-key': 'tick-' + t.count, tabindex: t.count === state.focus ? '0' : '-1',
-    'aria-label': tickLabel(t), title: tickLabel(t), style: `--fill:${fill}%`,
-  }, h('span', {}, String(t.stepid)), t.preemptive && t.battle ? h('i', {}, '★') : null);
-}
-
-function renderInspector() {
-  const res = state.results.get(segment().id);
-  const t = res.ticks[state.focus / 2 - 1] || res.ticks[0];
-  const battles = res.ticks.filter((x) => x.battle);
-
-  const detail = t ? h('div', { class: 'card' },
-    h('h2', {}, `StepID ${t.stepid}`),
-    h('div', { class: 'meter' + (t.battle ? ' over' : '') },
-      h('div', { style: `width:${Math.min(100, (t.danger / t.threshold) * 100)}%` })),
-    h('p', { class: 'meter-label' }, t.battle
-      ? `Danger ${t.danger} reached the limit of ${t.threshold}`
-      : `Danger ${t.danger} of ${t.threshold} needed for a battle`),
-    h('dl', {},
-      h('dt', {}, 'Into segment'), h('dd', {}, `${t.count} StepID`),
-      h('dt', {}, 'Offset'), h('dd', {}, String(t.offset)),
-      h('dt', {}, 'Movement'), h('dd', {}, t.walk ? 'Walk' : 'Run'),
-      h('dt', {}, 'Pre-emptive'), h('dd', {}, t.preemptive ? 'Yes, if a battle starts here' : 'No')),
-  ) : h('div', { class: 'card' }, h('p', { class: 'hint' }, 'Add a distance to a screen to begin.'));
-
-  const list = h('div', { class: 'card' },
-    h('h2', {}, 'Battles'),
-    battles.length ? h('ul', { class: 'battles' }, battles.map((b) => h('li', { class: b.glitch ? 'glitched' : '' },
-      h('button', { class: 'link', onclick: () => jump(b.count) },
-        h('b', {}, `StepID ${b.stepid}`),
-        h('span', {}, `${screenName(segment().screens[b.screen - 1], b.screen - 1)}${b.preemptive ? ' · pre-emptive' : ''}`)),
-      h('div', { class: 'row' },
-        b.glitch ? null : delayButton(segment(), res, b.count),
-        h('button', { onclick: () => paint(b.count, 'glitch', !b.glitch) }, b.glitch ? 'Undo glitch' : 'Menu glitch')))))
-      : h('p', { class: 'hint' }, 'No battles in this segment.'));
-
-  $('#inspector').replaceChildren(detail, list);
-}
-
-function delayButton(seg, res, count) {
-  const plan = delayPlan(seg, res, count);
-  return h('button', {
-    disabled: !plan, onclick: () => applyDelay(plan),
-    title: plan ? 'Walk just before this battle so it starts later'
-      : `No walk of up to ${MAX_DELAY_STEPS} steps helps here. Try a menu glitch, or walk earlier by hand.`,
-  }, plan ? `Delay: walk ${plan.steps}` : 'No easy walk');
-}
-
-function jump(count) {
-  state.focus = count;
-  render();
-  const el = document.querySelector(`.tick[data-count="${count}"]`);
-  el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  el?.focus({ preventScroll: true });
-}
-
-/** Update the focused tick without rebuilding the editor. */
-function focusTick(count) {
-  if (state.focus === count) return;
-  state.focus = count;
-  document.querySelectorAll('.tick').forEach((el) => {
-    const on = +el.dataset.count === count;
-    el.classList.toggle('focus', on);
-    el.tabIndex = on ? 0 : -1;
-  });
-  renderInspector();
+    'aria-label': tickLabel(t), title: tickLabel(t),
+  }, String(t.stepid));
 }
 
 /* ---------- segments and files ---------- */
@@ -416,29 +326,6 @@ async function openFile(file) {
   }
 }
 
-/* ---------- run notes ---------- */
-
-function selectedNotes() {
-  const only = $('#notes-scope').value === 'segment' ? new Set([segment().id]) : null;
-  return buildNotes(state.route, state.results, only);
-}
-
-function renderNotes() {
-  $('#notes-body').replaceChildren(
-    h('h1', {}, state.route.name),
-    state.route.author ? h('p', { class: 'byline' }, `by ${state.route.author}`) : '',
-    ...selectedNotes().map((seg) => h('article', {},
-      h('h2', {}, seg.name),
-      h('p', { class: 'meta' }, `Start StepID ${seg.start.stepid} · battles ${seg.battles}` + (seg.glitched ? ` · menu glitches ${seg.glitched}` : '')),
-      seg.note ? h('p', { class: 'note' }, seg.note) : null,
-      seg.screens.map((screen) => h('div', { class: 'note-screen' },
-        h('h3', {}, screen.title, h('small', {}, `exit ${formatDist(screen.exit)}`)),
-        h('ul', {}, screen.steps.length
-          ? screen.steps.map((s) => h('li', { class: s.kind }, s.text))
-          : h('li', {}, 'Run through')))),
-      seg.save ? h('p', { class: 'save' }, 'SAVE at the end of this segment') : null)));
-}
-
 /* ---------- events ---------- */
 
 function setTool(tool) {
@@ -481,13 +368,8 @@ window.addEventListener('pointermove', (e) => {
 
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { drag = null; });
 
-editor.addEventListener('pointerover', (e) => {
-  const el = e.target.closest('.tick');
-  if (el && !drag) focusTick(+el.dataset.count);
-});
-
 editor.addEventListener('focusin', (e) => {
-  if (e.target.classList.contains('tick') && !drag) focusTick(+e.target.dataset.count);
+  if (e.target.classList.contains('tick')) state.focus = +e.target.dataset.count;
 });
 
 // Enter and Space fire click with detail 0; pointer clicks were handled above.
@@ -512,7 +394,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const tool = { r: 'run', w: 'walk', g: 'glitch' }[key];
+  const tool = { w: 'walk', g: 'glitch' }[key];
   if (tool) setTool(tool);
   if ((key === 'arrowright' || key === 'arrowleft') && e.target.classList.contains('tick')) {
     e.preventDefault();
@@ -521,9 +403,7 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
 $('#undo').onclick = () => step(state.undo, state.redo);
-$('#redo').onclick = () => step(state.redo, state.undo);
 $('#route-name').onchange = (e) => change(() => { state.route.name = e.target.value.slice(0, 120); });
 $('#add-segment').onclick = () => change(() => {
   const s = newSegment(segment().id);
@@ -534,23 +414,13 @@ $('#new-route').onclick = () => { $('#new-dialog').showModal(); };
 $('#new-blank').onclick = () => { $('#new-dialog').close(); replaceRoute(newRoute(), 'Blank route created. Ctrl+Z brings back the previous one.'); };
 $('#new-sheet').onclick = () => { $('#new-dialog').close(); replaceRoute(structuredClone(defaultRoute), 'Spreadsheet route loaded. Ctrl+Z brings back the previous one.'); };
 $('#save-file').onclick = saveFile;
+$('#download-notes').onclick = () => download(`${slug()}.txt`, 'text/plain', notesToText(state.route, state.results));
 $('#open-file').onclick = () => $('#file').click();
 $('#file').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => { e.preventDefault(); openFile(e.dataTransfer?.files[0]); });
 
-$('#notes').onclick = () => {
-  $('#author').value = state.route.author;
-  renderNotes();
-  $('#notes-dialog').showModal();
-};
-$('#notes-scope').onchange = renderNotes;
-$('#author').onchange = (e) => { change(() => { state.route.author = e.target.value.slice(0, 80); }); renderNotes(); };
-$('#dl-md').onclick = () => download(`${slug()}-notes.md`, 'text/markdown', notesToMarkdown(state.route, selectedNotes()));
-$('#dl-txt').onclick = () => download(`${slug()}-notes.txt`, 'text/plain', notesToText(state.route, selectedNotes()));
-$('#print').onclick = () => window.print();
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
 load();
-setTool('walk');
 render();
