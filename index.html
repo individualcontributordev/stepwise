@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Plan, edit and share FF7 encounter routes: see every battle before it happens.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>Stepwise · FF7 encounter router</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1120'/%3E%3Cpath d='M6 24h6v-7h7V9h7' fill='none' stroke='%2345e0c0' stroke-width='4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>Stepwise</div>
+    <input id="route-name" aria-label="Route name" placeholder="Route name">
+    <div class="actions">
+      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+      <button id="new-route">New</button>
+      <button id="open-file" title="Open a route file (or drop it anywhere)">Open</button>
+      <button id="save-file" title="Download the editable route file (Ctrl+S)">Save route file</button>
+      <button id="notes" class="primary">Run notes</button>
+    </div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" aria-label="Segments">
+      <div class="sidebar-head"><h2>Segments</h2><button id="add-segment">+ Add</button></div>
+      <ol id="segments"></ol>
+      <p id="route-total" class="hint"></p>
+    </nav>
+
+    <main>
+      <div class="toolbar" role="toolbar" aria-label="Paint tool">
+        <button data-tool="run" title="R"><i class="swatch run"></i>Run</button>
+        <button data-tool="walk" title="W"><i class="swatch walk"></i>Walk</button>
+        <button data-tool="stutter" title="S"><i class="swatch stutter"></i>Stutter</button>
+        <button data-tool="glitch" title="G"><i class="swatch glitch"></i>Menu glitch</button>
+        <span class="legend"><i class="swatch battle"></i>Battle <span aria-hidden="true">★</span> pre-emptive</span>
+      </div>
+      <p class="hint how">Each square is one step tick, labelled with its StepID. It fills as danger builds. Click or drag to mark how you move.</p>
+      <div id="editor"></div>
+    </main>
+
+    <aside id="inspector" aria-label="Details"></aside>
+  </div>
+
+  <dialog id="new-dialog" aria-labelledby="new-title">
+    <h2 id="new-title">Start a route</h2>
+    <p>Your current route is replaced. Save its file first if you want to keep it.</p>
+    <div class="row">
+      <button id="new-sheet" class="primary">Modify the spreadsheet route</button>
+      <button id="new-blank">Blank route</button>
+      <button data-close>Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog id="notes-dialog" class="notes" aria-label="Run notes">
+    <div class="notes-bar">
+      <select id="notes-scope" aria-label="Which segments">
+        <option value="route">Whole route</option>
+        <option value="segment">This segment</option>
+      </select>
+      <input id="author" placeholder="Your runner name" aria-label="Author">
+      <button id="dl-md">Markdown</button>
+      <button id="dl-txt">Text</button>
+      <button id="print">Print / PDF</button>
+      <button data-close class="primary">Close</button>
+    </div>
+    <div id="notes-body"></div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
