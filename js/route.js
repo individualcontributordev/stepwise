@@ -91,6 +91,28 @@ export const screenName = (screen, i) => screen.name || `Screen ${i + 1}`;
 const STEPID_PER_WALK_STEP = 4;
 export const walkSteps = (ticks) => (ticks * 2) / STEPID_PER_WALK_STEP;
 
+/** Steps and fights over the whole route. A square is one running step, or half a walking step. */
+export function routeTotals(results) {
+  const t = { running: 0, walking: 0, steps: 0, encounters: 0, skipped: 0 };
+  for (const res of results.values()) {
+    for (const tick of res.ticks) {
+      if (tick.walk) t.walking += walkSteps(1);
+      else t.running += 1;
+    }
+    t.encounters += res.battles;
+    t.skipped += res.glitched;
+  }
+  t.steps = t.running + t.walking;
+  return t;
+}
+
+export function totalsText(t) {
+  return [
+    `${t.steps} steps (${t.running} running, ${t.walking} walking)`,
+    `${t.encounters} encounters` + (t.skipped ? `, ${t.skipped} skipped` : ''),
+  ];
+}
+
 /** Consecutive ticks of one kind, as StepID stretches measured from the start of the screen. */
 function walkRuns(ticks) {
   const runs = [];
@@ -126,7 +148,7 @@ export function screenActions(ticks) {
 
 /** The run notes: walking to do and fights to expect, with the game's counters at each fight. */
 export function notesToText(route, results) {
-  const out = [route.name];
+  const out = [route.name, ...totalsText(routeTotals(results))];
   for (const seg of route.segments) {
     const res = results.get(seg.id);
     const lines = [];

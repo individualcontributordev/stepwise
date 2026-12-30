@@ -3,7 +3,7 @@ import defaultRoute from './default-route.js';
 import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf } from './formations.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
-  screenActions, notesToText, walkSteps,
+  screenActions, notesToText, walkSteps, routeTotals, totalsText,
 } from './route.js';
 
 const STORE = 'stepwise.v2';
@@ -173,6 +173,7 @@ function render() {
 }
 
 function renderSidebar() {
+  $('#totals').replaceChildren(...totalsText(routeTotals(state.results)).map((line) => h('div', {}, line)));
   $('#segments').replaceChildren(...state.route.segments.map((seg, i) => {
     const res = state.results.get(seg.id);
     return h('li', {}, h('button', {
