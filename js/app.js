@@ -76,12 +76,12 @@ function toast(message) {
 /* ---------- editing inputs ---------- */
 
 function setCode(seg, count, mode, glitch) {
-  const code = (mode === 'walk' ? 'x' : mode === 'stutter' ? 'xa' : '') + (glitch ? 'g' : '');
+  const code = (mode === 'walk' ? 'x' : '') + (glitch ? 'g' : '');
   if (code) seg.inputs[count] = code;
   else delete seg.inputs[count];
 }
 
-const modeOf = (code = '') => (code.includes('x') ? (code.includes('a') ? 'stutter' : 'walk') : 'run');
+const modeOf = (code = '') => (code.includes('x') ? 'walk' : 'run');
 
 function paint(count, tool, glitchValue, opts) {
   change(() => {
@@ -93,7 +93,7 @@ function paint(count, tool, glitchValue, opts) {
   }, opts);
 }
 
-const MAX_DELAY_STEPS = 60;
+const MAX_DELAY_STEPS = 30;
 
 /**
  * The fewest running ticks to walk, latest first, so no battle starts on this tick.
@@ -103,7 +103,7 @@ function delayPlan(seg, res, count) {
   const trial = structuredClone(seg);
   const fights = res.battles + res.glitched;
   let added = 0;
-  for (let c = count; c >= 2 && added * 2 < MAX_DELAY_STEPS; c -= 2) {
+  for (let c = count; c >= 2 && added < MAX_DELAY_STEPS; c -= 2) {
     const code = trial.inputs[c] || '';
     if (code.includes('x')) continue;
     setCode(trial, c, 'walk', code.includes('g'));
@@ -111,7 +111,7 @@ function delayPlan(seg, res, count) {
     const next = simulate(trial, res.start);
     const tick = next.ticks[count / 2 - 1];
     if ((!tick || !tick.battle) && next.battles + next.glitched <= fights && next.glitched >= res.glitched)
-      return { steps: added * 2, inputs: trial.inputs };
+      return { steps: added, inputs: trial.inputs };
   }
   return null;
 }
@@ -217,7 +217,7 @@ function renderMain() {
     h('div', { class: 'stats' },
       stat('battles', res.battles, 'battle'),
       stat('glitched', res.glitched, 'glitch'),
-      stat('steps', res.total),
+      stat('StepID travelled', res.total),
       stat('start StepID', res.start.stepid),
       stat('end StepID', res.end.stepid),
       stat('end offset', res.end.offset)),
@@ -281,14 +281,14 @@ function renderScreen(seg, res, screen, i) {
 }
 
 function tickLabel(t) {
-  return `StepID ${t.stepid}, ${t.stutter ? 'stutter' : t.walk ? 'walk' : 'run'}` +
+  return `StepID ${t.stepid}, ${t.walk ? 'walk' : 'run'}` +
     (t.battle ? (t.glitch ? ', battle menu glitched' : ', battle') : '') + (t.preemptive ? ', pre-emptive window' : '');
 }
 
 function renderTick(t) {
   const fill = Math.min(100, Math.round((t.danger / t.threshold) * 100));
   return h('button', {
-    class: ['tick', t.stutter ? 'stutter' : t.walk ? 'walk' : 'run', t.battle && (t.glitch ? 'glitched' : 'battle'),
+    class: ['tick', t.walk ? 'walk' : 'run', t.battle && (t.glitch ? 'glitched' : 'battle'),
       !t.battle && t.glitch && 'armed', t.count === state.focus && 'focus'].filter(Boolean).join(' '),
     'data-count': t.count, 'data-key': 'tick-' + t.count, tabindex: t.count === state.focus ? '0' : '-1',
     'aria-label': tickLabel(t), title: tickLabel(t), style: `--fill:${fill}%`,
@@ -308,9 +308,9 @@ function renderInspector() {
       ? `Danger ${t.danger} reached the limit of ${t.threshold}`
       : `Danger ${t.danger} of ${t.threshold} needed for a battle`),
     h('dl', {},
-      h('dt', {}, 'Into segment'), h('dd', {}, `${t.count} steps`),
+      h('dt', {}, 'Into segment'), h('dd', {}, `${t.count} StepID`),
       h('dt', {}, 'Offset'), h('dd', {}, String(t.offset)),
-      h('dt', {}, 'Movement'), h('dd', {}, t.stutter ? 'Stutter-step' : t.walk ? 'Walk' : 'Run'),
+      h('dt', {}, 'Movement'), h('dd', {}, t.walk ? 'Walk' : 'Run'),
       h('dt', {}, 'Pre-emptive'), h('dd', {}, t.preemptive ? 'Yes, if a battle starts here' : 'No')),
   ) : h('div', { class: 'card' }, h('p', { class: 'hint' }, 'Add a distance to a screen to begin.'));
 
@@ -512,7 +512,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const tool = { r: 'run', w: 'walk', s: 'stutter', g: 'glitch' }[key];
+  const tool = { r: 'run', w: 'walk', g: 'glitch' }[key];
   if (tool) setTool(tool);
   if ((key === 'arrowright' || key === 'arrowleft') && e.target.classList.contains('tick')) {
     e.preventDefault();

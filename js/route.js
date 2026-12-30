@@ -35,7 +35,11 @@ export function sanitizeRoute(data) {
     const inputs = {};
     for (const [count, code] of Object.entries(s?.inputs || {})) {
       const c = +count;
-      if (Number.isInteger(c) && c > 0 && c <= 4000 && /^[xag]{1,3}$/.test(code)) inputs[c] = code;
+      if (Number.isInteger(c) && c > 0 && c <= 4000 && /^[xag]{1,3}$/.test(code)) {
+        // The sheet's "a" (stutter-step) is not offered here, so it loads as plain walking.
+        const plain = code.replace(/a/g, '');
+        if (plain) inputs[c] = plain;
+      }
     }
     return {
       id,
@@ -85,8 +89,8 @@ function walkRuns(ticks) {
   ticks.forEach((t, i) => {
     if (!t.walk) return;
     const last = runs[runs.length - 1];
-    if (last && last.to === i && last.stutter === t.stutter) last.to = i + 1;
-    else runs.push({ from: i, to: i + 1, stutter: t.stutter, first: t });
+    if (last && last.to === i) last.to = i + 1;
+    else runs.push({ from: i, to: i + 1, first: t });
   });
   return runs;
 }
@@ -99,16 +103,17 @@ export function buildNotes(route, results, segmentIds) {
       const ticks = res.ticks.filter((t) => t.screen === i + 1);
       const steps = [];
       for (const r of walkRuns(ticks)) {
+        const count = r.to - r.from;
         steps.push({
           at: r.from,
           kind: 'walk',
-          text: `${r.stutter ? 'Stutter-step' : 'Walk'} ${(r.to - r.from) * 2} steps ` +
-            `${r.from ? `after ${r.from * 2}` : 'from the entrance'} (StepID ${r.first.stepid})`,
+          text: `Walk ${count} ${count === 1 ? 'step' : 'steps'} ` +
+            `${r.from ? `from StepID ${r.first.stepid}` : 'from the entrance'}`,
         });
       }
       ticks.forEach((t, k) => {
         if (!t.battle) return;
-        const where = `at ${(k + 1) * 2} steps (StepID ${t.stepid})`;
+        const where = `at StepID ${t.stepid}`;
         steps.push(t.glitch
           ? { at: k + 0.5, kind: 'glitch', text: `MENU GLITCH the battle ${where}` }
           : { at: k + 0.5, kind: 'battle', text: `BATTLE ${where}${t.preemptive ? ' - pre-emptive' : ''}` });
