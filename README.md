@@ -13,8 +13,7 @@ random battle before it happens, mark where you walk or menu glitch, and take th
 
 Your work is kept in your browser's local storage. Nothing is uploaded anywhere.
 
-A walking step is counted as one square, or 2 on the StepID counter. That is an estimate from matching
-real route notes, not a documented game value.
+One square is 2 on the StepID counter: one running step. A walking step is 4, so two squares.
 
 ## Credit and accuracy
 

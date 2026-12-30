@@ -83,6 +83,10 @@ export function parseDist(input) {
 
 export const screenName = (screen, i) => screen.name || `Screen ${i + 1}`;
 
+// One walking step in game is 4 StepID. A tick (one square) is 2 StepID, which is one running step.
+const STEPID_PER_WALK_STEP = 4;
+export const walkSteps = (ticks) => (ticks * 2) / STEPID_PER_WALK_STEP;
+
 /** Consecutive ticks of one kind, as StepID stretches measured from the start of the screen. */
 function walkRuns(ticks) {
   const runs = [];
@@ -100,7 +104,7 @@ export function screenActions(ticks) {
   const actions = walkRuns(ticks).map((r) => ({
     at: r.from,
     kind: 'walk',
-    text: `Walk ${r.to - r.from} ${r.to - r.from === 1 ? 'step' : 'steps'} ` +
+    text: `Walk ${walkSteps(r.to - r.from)} ${r.to - r.from === STEPID_PER_WALK_STEP / 2 ? 'step' : 'steps'} ` +
       (r.from ? `from StepID ${r.first.stepid}` : 'from the entrance'),
   }));
   ticks.forEach((t, k) => {

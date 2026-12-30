@@ -2,7 +2,7 @@ import { simulateRoute } from './engine.js';
 import defaultRoute from './default-route.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
-  screenActions, notesToText,
+  screenActions, notesToText, walkSteps,
 } from './route.js';
 
 const STORE = 'stepwise.v1';
@@ -163,7 +163,7 @@ function startFields(seg, res) {
     }, 'Leave blank to carry over from the previous segment'));
 }
 
-const walkingSteps = (res) => res.ticks.filter((t) => t.walk).length;
+const walkingSteps = (res) => walkSteps(res.ticks.filter((t) => t.walk).length);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function renderMain() {
