@@ -42,6 +42,13 @@ const addDist = (a, b) =>
   Math.trunc(Math.trunc(a) / 2 + Math.trunc(b) / 2 + frac(a) + frac(b)) * 2 + mod(frac(a) + frac(b), 1);
 const walkPart = (n) => 2 * Math.trunc(n / 8) + mod(n, 8) / 8;
 
+/**
+ * The roll, out of 256, below which a fight is pre-emptive: 16 normally, plus the Pre-Emptive materia's
+ * value for its level (from the game's materia table), up to 85.
+ */
+const PREEMPT_BONUS = [0, 16, 22, 28, 34, 48];
+export const preemptChance = (screen) => Math.min(85, 16 + (PREEMPT_BONUS[+screen?.preempt || 0] || 0));
+
 export function parseCode(code = '') {
   const c = String(code).toLowerCase().slice(0, 3).split('');
   const n = (ch) => c.filter((x) => x === ch).length;
@@ -133,7 +140,9 @@ export function simulate(segment, start = NO_START) {
     // The materia do not change how fast danger builds, only the roll it is compared with.
     const lure = lureValue(screens[screen - 1]);
     const battle = threshold * 16 <= danger * lure;
-    const preemptive = threshold < 10000 && mod(RNG[mod(stepid - 1, 256)] - offset, 256) < 16;
+    // The sheet hides the mark on steps unlikely to hold a fight, which must not hide it on a real one.
+    const preemptive = (battle || threshold < 10000) &&
+      mod(RNG[mod(stepid - 1, 256)] - offset, 256) < preemptChance(screens[screen - 1]);
     const runGain = enc - Math.trunc(enc / 4);
     ticks.push({
       count, screen, stepid, offset, danger, threshold, battle, preemptive,

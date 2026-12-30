@@ -62,6 +62,7 @@ export function sanitizeRoute(data) {
         enc: number(f?.enc, 0, 100000),
         lure: materiaLevel(f?.lure),
         away: materiaLevel(f?.away),
+        preempt: [1, 2, 3, 4, 5].includes(f?.preempt) ? f.preempt : 0,
       })),
     };
   });
@@ -119,8 +120,11 @@ export const screenName = (screen, i) => screen.name || `Screen ${i + 1}`;
 
 /** The encounter materia equipped on a screen, by name. */
 export const MATERIA_LEVELS = ['Off', 'Level 1', 'Level 2', 'Master'];
-export const materiaOf = (screen) => [['Enemy Lure', screen.lure], ['Enemy Away', screen.away]]
-  .filter(([, level]) => level).map(([name, level]) => `${name} (${MATERIA_LEVELS[level]})`);
+export const PREEMPT_LEVELS = ['Off', 'Level 1', 'Level 2', 'Level 3', 'Level 4', 'Master'];
+export const materiaOf = (screen) => [
+  ['Enemy Lure', screen.lure, MATERIA_LEVELS], ['Enemy Away', screen.away, MATERIA_LEVELS],
+  ['Pre-Emptive', screen.preempt, PREEMPT_LEVELS],
+].filter(([, level]) => level).map(([name, level, levels]) => `${name} (${levels[level]})`);
 
 // One walking step in game is 4 StepID. A tick (one square) is 2 StepID, which is one running step.
 const STEPID_PER_WALK_STEP = 4;
