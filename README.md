@@ -29,3 +29,8 @@ Unofficial fan tool, not affiliated with Square Enix.
 ## Running locally
 
 No build step. Serve the folder with any static server, for example `python -m http.server`.
+
+## Development
+
+Push to `main`. GitHub runs the tests and publishes the site only if they pass. See [tests/README.md](tests/README.md)
+for how older route files are kept working.
