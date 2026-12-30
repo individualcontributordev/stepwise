@@ -286,7 +286,14 @@ function renderMain() {
 
 function renderScreen(seg, res, screen, i) {
   const ticks = res.ticks.filter((t) => t.screen === i + 1);
-  if (!ticks.length && !state.editing) return null;
+  if (!ticks.length && !state.editing) {
+    // Nothing is rolled here: the StepID stays where the last earlier step left it.
+    const before = res.ticks.filter((t) => t.screen <= i).pop();
+    return h('section', { class: 'screen dead' },
+      h('h2', {}, screenName(screen, i)),
+      fieldOf(screen.area) ? h('span', { class: 'field-id' }, `Field ${fieldOf(screen.area)}`) : null,
+      h('span', {}, `Not live · StepID stays at ${before ? before.stepid : res.start.stepid}`));
+  }
   const set = (key) => (v) => { segment().screens[i][key] = v; };
   const actions = screenActions(ticks).filter((x) => x.kind === 'walk');
   return h('section', { class: 'screen' },

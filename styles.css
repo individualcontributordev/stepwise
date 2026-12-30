@@ -66,6 +66,7 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .how { margin-top: 0; font-size: 12px; }
 
 .screen { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
+.screen.dead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; border-style: dashed; background: transparent; color: var(--muted); padding: 8px 12px; }
 .screen-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 8px; }
 .screen-head h2 { min-width: 76px; }
 .screen-name { min-width: 140px; font-weight: 600; }
