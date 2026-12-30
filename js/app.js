@@ -3,7 +3,7 @@ import defaultRoute from './default-route.js';
 import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf } from './formations.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
-  screenActions, notesToText, walkSteps, routeTotals, totalsText,
+  screenActions, notesToText, walkSteps, routeTotals, totalsText, arrangeScreens,
 } from './route.js';
 
 const STORE = 'stepwise.v2';
@@ -285,6 +285,27 @@ function renderMain() {
       : screens.length ? '' : h('p', { class: 'hint' }, 'No screens with distance yet. Choose "Edit screens" to add one.'));
 }
 
+/** Apply a new screen order (or a removal) to the current segment, keeping marks and locks with their screens. */
+function rearrange(order) {
+  let lost = 0;
+  change(() => {
+    const seg = segment();
+    lost = arrangeScreens(seg, order, state.results.get(seg.id).start);
+    for (const lock of state.route.locks || []) {
+      if (lock.segment === seg.id && order.includes(lock.screen - 1)) lock.screen = order.indexOf(lock.screen - 1) + 1;
+    }
+  });
+  if (lost) toast(`${lost} marked ${lost === 1 ? 'square' : 'squares'} no longer fit. Check the walking, or press Undo.`);
+}
+
+function moveScreen(from, to) {
+  if (to === from || to < 0 || to >= segment().screens.length) return;
+  const order = segment().screens.map((_, i) => i);
+  order.splice(to, 0, ...order.splice(from, 1));
+  rearrange(order);
+  document.querySelector(`[data-key="grip-${segment().id}-${to}"]`)?.focus();
+}
+
 function renderScreen(seg, res, screen, i) {
   const ticks = res.ticks.filter((t) => t.screen === i + 1);
   if (!ticks.length && !state.editing) {
@@ -297,8 +318,12 @@ function renderScreen(seg, res, screen, i) {
   }
   const set = (key) => (v) => { segment().screens[i][key] = v; };
   const actions = screenActions(ticks).filter((x) => x.kind === 'walk');
-  return h('section', { class: 'screen' },
+  return h('section', { class: 'screen', 'data-screen': i },
     h('div', { class: 'screen-head' },
+      state.editing ? h('button', {
+        class: 'grip', 'data-screen': i, 'data-key': `grip-${seg.id}-${i}`, title: 'Drag to move this screen (or use the up and down arrow keys)',
+        'aria-label': `Move screen ${i + 1}. Drag, or press up or down arrow`,
+      }, `⠿ ${i + 1}`) : null,
       state.editing
         ? h('input', {
           class: 'screen-name', 'data-key': `name-${seg.id}-${i}`, value: screen.name, placeholder: screenName(screen, i),
@@ -319,7 +344,7 @@ function renderScreen(seg, res, screen, i) {
         distInput(`enc-${seg.id}-${i}`, screen.enc, (v) => set('enc')(Math.max(0, v)), 'Encounter', 'Encounter value of the screen. 0 means no battles.'),
         h('button', {
           class: 'icon', 'aria-label': `Remove ${screenName(screen, i)}`,
-          onclick: () => change(() => { segment().screens.splice(i, 1); }),
+          onclick: () => rearrange(seg.screens.map((_, k) => k).filter((k) => k !== i)),
         }, 'Remove')) : null),
     ticks.length ? h('div', { class: 'ticks' }, ticks.map((t) => renderTick(seg, res, t))) : null,
     renderFights(seg, res, i, ticks));
@@ -510,6 +535,66 @@ for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type,
 
 editor.addEventListener('focusin', (e) => {
   if (e.target.classList.contains('tick')) state.focus = +e.target.dataset.count;
+});
+
+/* ---------- dragging screens ---------- */
+
+let moving = null;
+
+function markDrop() {
+  for (const el of editor.querySelectorAll('.drop-before, .drop-after')) el.classList.remove('drop-before', 'drop-after');
+  const over = document.elementFromPoint(moving.x, moving.y)?.closest('section[data-screen]');
+  moving.to = null;
+  if (!over) return;
+  const box = over.getBoundingClientRect();
+  const after = moving.y > box.top + box.height / 2;
+  // The position among the other screens once this one has been lifted out.
+  const gap = +over.dataset.screen + (after ? 1 : 0);
+  moving.to = gap > moving.from ? gap - 1 : gap;
+  if (moving.to !== moving.from) over.classList.add(after ? 'drop-after' : 'drop-before');
+}
+
+function endMove(drop) {
+  if (!moving) return;
+  const { from, to, timer } = moving;
+  clearInterval(timer);
+  moving = null;
+  document.body.classList.remove('moving-screen');
+  for (const el of editor.querySelectorAll('.drop-before, .drop-after, .lifted')) el.classList.remove('drop-before', 'drop-after', 'lifted');
+  if (drop && to !== null) moveScreen(from, to);
+}
+
+editor.addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest('.grip');
+  if (!grip || e.button !== 0) return;
+  e.preventDefault();
+  grip.closest('section').classList.add('lifted');
+  document.body.classList.add('moving-screen');
+  moving = { from: +grip.dataset.screen, to: null, x: e.clientX, y: e.clientY };
+  // Scroll while the pointer is held near the top or bottom, so long segments can be reordered.
+  moving.timer = setInterval(() => {
+    const speed = moving.y < 120 ? -14 : moving.y > window.innerHeight - 70 ? 14 : 0;
+    if (speed) { window.scrollBy(0, speed); markDrop(); }
+  }, 30);
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!moving) return;
+  moving.x = e.clientX;
+  moving.y = e.clientY;
+  markDrop();
+});
+window.addEventListener('pointerup', () => endMove(true));
+window.addEventListener('pointercancel', () => endMove(false));
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') endMove(false); });
+
+editor.addEventListener('keydown', (e) => {
+  const grip = e.target.closest('.grip');
+  const delta = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (!grip || !delta) return;
+  e.preventDefault();
+  e.stopPropagation();
+  moveScreen(+grip.dataset.screen, +grip.dataset.screen + delta);
 });
 
 // Enter and Space fire click with detail 0; pointer clicks were handled above.

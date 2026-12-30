@@ -68,6 +68,11 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 
 .screen { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
 .screen.dead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; border-style: dashed; background: transparent; color: var(--muted); padding: 8px 12px; }
+.grip { cursor: grab; touch-action: none; user-select: none; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+.moving-screen, .moving-screen * { cursor: grabbing !important; user-select: none; }
+.screen.lifted { opacity: .5; }
+.screen.drop-before { box-shadow: 0 -6px 0 var(--walk); }
+.screen.drop-after { box-shadow: 0 6px 0 var(--walk); }
 .screen-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 8px; }
 .screen-head h2 { min-width: 76px; }
 .screen-name { min-width: 140px; font-weight: 600; }

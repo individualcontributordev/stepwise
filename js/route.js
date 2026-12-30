@@ -1,5 +1,7 @@
 // Route documents: creating, validating, saving, and turning them into run notes.
 
+import { simulate } from './engine.js';
+
 export const FORMAT = 'stepwise-route';
 
 export const uid = () => 's' + Math.random().toString(36).slice(2, 9);
@@ -63,6 +65,29 @@ export function sanitizeRoute(data) {
     .filter((l) => typeof l?.segment === 'string' && [l.screen, l.stepid, l.formation].every(Number.isInteger))
     .map(({ segment, screen, stepid, formation }) => ({ segment: segment.slice(0, 40), screen, stepid, formation }));
   return { format: FORMAT, version: 1, name: text(data.name, 120), author: text(data.author, 80), segments, locks };
+}
+
+/**
+ * Reorder or remove a segment's screens. `order` lists the old positions in their new order.
+ * Walking and menu skips are stored by distance into the segment, so they are moved along with
+ * their screen. Returns how many no longer fit because a screen came out a step shorter.
+ */
+export function arrangeScreens(seg, order, start) {
+  const ticksOf = (i) => simulate(seg, start).ticks.filter((t) => t.screen === i + 1);
+  const marks = seg.screens.map((_, i) =>
+    ticksOf(i).map((t, at) => ({ at, code: seg.inputs[t.count] })).filter((m) => m.code));
+  seg.screens = order.map((i) => seg.screens[i]);
+  seg.inputs = {};
+  let lost = 0;
+  order.forEach((from, to) => {
+    // One at a time: a walked step lengthens the screen, which brings the next one into it.
+    for (const { at, code } of marks[from]) {
+      const tick = ticksOf(to)[at];
+      if (tick) seg.inputs[tick.count] = code;
+      else lost += 1;
+    }
+  });
+  return lost;
 }
 
 /** "46.875" shown the way the sheet writes it: "46 7/8". */
