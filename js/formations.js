@@ -2,7 +2,7 @@
 import { RNG } from './engine.js';
 import data from './formation-data.js';
 
-export const AREAS = Object.keys(data.areas);
+export const AREAS = Object.keys(data.areas).sort((a, b) => data.areas[a].field[0] - data.areas[b].field[0]);
 
 /** The game's field for an area, as "119 nrthmk", or '' if the area is not set. */
 export function fieldOf(area) {
