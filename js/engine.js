@@ -25,9 +25,12 @@ export const MAX_COUNT = 4000;
 
 /**
  * How strongly danger counts towards a fight on a screen, in sixteenths (16 is normal).
- * A level 1 Enemy Lure adds 7 and a level 1 Enemy Away takes 7 off, so the two cancel out.
+ * Enemy Lure adds and Enemy Away takes off, by materia level (0 is not equipped). The figures are
+ * from the game's materia table; Master has none of its own there and is taken to equal level 2.
  */
-export const lureValue = (screen) => 16 + (screen?.lure ? 7 : 0) - (screen?.away ? 7 : 0);
+const MATERIA_EFFECT = [0, 7, 14, 14];
+export const lureValue = (screen) =>
+  16 + (MATERIA_EFFECT[+screen?.lure || 0] || 0) - (MATERIA_EFFECT[+screen?.away || 0] || 0);
 
 const mod = (a, b) => a - b * Math.floor(a / b);
 const frac = (v) => mod(v, 1);

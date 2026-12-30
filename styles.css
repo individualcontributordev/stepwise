@@ -74,7 +74,6 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .screen.drop-before { box-shadow: 0 -6px 0 var(--walk); }
 .screen.drop-after { box-shadow: 0 6px 0 var(--walk); }
 .field input[readonly] { opacity: .6; cursor: default; border-style: dashed; }
-.check { display: flex; align-items: center; gap: 6px; font-size: 13px; padding-bottom: 8px; cursor: pointer; }
 .tag.materia { border-color: var(--walk); color: var(--walk); }
 .screen-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 8px; }
 .screen-head h2 { min-width: 76px; }

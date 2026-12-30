@@ -20,6 +20,9 @@ export const newRoute = () => ({
 const text = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');
 const number = (v, min, max) => (Number.isFinite(+v) ? Math.min(max, Math.max(min, +v)) : 0);
 
+/** 0 (not equipped) to 3 (Master). Files from when this was a checkbox say true, which was level 1. */
+const materiaLevel = (v) => (v === true ? 1 : [1, 2, 3].includes(v) ? v : 0);
+
 /** Rebuild an untrusted route from scratch so only expected fields and ranges get through. */
 export function sanitizeRoute(data) {
   if (!data || data.format !== FORMAT || !Array.isArray(data.segments))
@@ -57,8 +60,8 @@ export function sanitizeRoute(data) {
         dist: number(f?.dist, 0, 2000),
         adj: number(f?.adj, -2000, 2000),
         enc: number(f?.enc, 0, 100000),
-        lure: f?.lure === true,
-        away: f?.away === true,
+        lure: materiaLevel(f?.lure),
+        away: materiaLevel(f?.away),
       })),
     };
   });
@@ -115,7 +118,9 @@ export function parseDist(input) {
 export const screenName = (screen, i) => screen.name || `Screen ${i + 1}`;
 
 /** The encounter materia equipped on a screen, by name. */
-export const materiaOf = (screen) => [screen.lure && 'Enemy Lure', screen.away && 'Enemy Away'].filter(Boolean);
+export const MATERIA_LEVELS = ['Off', 'Level 1', 'Level 2', 'Master'];
+export const materiaOf = (screen) => [['Enemy Lure', screen.lure], ['Enemy Away', screen.away]]
+  .filter(([, level]) => level).map(([name, level]) => `${name} (${MATERIA_LEVELS[level]})`);
 
 // One walking step in game is 4 StepID. A tick (one square) is 2 StepID, which is one running step.
 const STEPID_PER_WALK_STEP = 4;

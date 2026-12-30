@@ -38,6 +38,11 @@ export function check(sample, expected) {
     // Route files store area names, so a name that has shipped must keep existing.
     ...areas.filter((name) => !AREAS.includes(name)).map((name) => `area removed or renamed: ${name}`),
   ];
+  // Enemy Lure and Away were checkboxes before they had levels: a ticked box must stay level 1.
+  const ticked = structuredClone(sample);
+  Object.assign(ticked.segments[0].screens[0], { lure: true, away: false });
+  const { lure, away } = sanitizeRoute(ticked).segments[0].screens[0];
+  if (lure !== 1 || away !== 0) problems.push('a ticked materia box no longer loads as level 1');
   try {
     sanitizeRoute({ ...structuredClone(sample), version: 999 });
     problems.push('a file from a newer version was not refused');

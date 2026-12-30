@@ -3,7 +3,7 @@ import defaultRoute from './default-route.js';
 import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf, encounterValueOf } from './formations.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
-  screenActions, notesToText, walkSteps, routeTotals, totalsText, arrangeScreens, materiaOf,
+  screenActions, notesToText, walkSteps, routeTotals, totalsText, arrangeScreens, materiaOf, MATERIA_LEVELS,
 } from './route.js';
 
 const STORE = 'stepwise.v2';
@@ -322,11 +322,9 @@ function encInput(seg, screen, i, set) {
 const materiaTags = (screen) => materiaOf(screen).map((name) => h('span', { class: 'tag materia' }, name));
 
 function materiaBox(seg, screen, i, key, label) {
-  return h('label', { class: 'check', title: `${label} materia is equipped on this screen` },
-    h('input', {
-      type: 'checkbox', checked: screen[key] === true, 'data-key': `${key}-${seg.id}-${i}`,
-      onchange: (e) => change(() => { segment().screens[i][key] = e.target.checked; }),
-    }), label);
+  return h('label', { class: 'field', title: `Level of the ${label} materia equipped on this screen` }, h('span', {}, label),
+    h('select', { 'data-key': `${key}-${seg.id}-${i}`, onchange: (e) => change(() => { segment().screens[i][key] = +e.target.value; }) },
+      MATERIA_LEVELS.map((name, level) => h('option', { value: level, selected: level === (+screen[key] || 0) }, name))));
 }
 
 function renderScreen(seg, res, screen, i) {
