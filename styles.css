@@ -43,7 +43,7 @@ input, select, textarea { background: #0d1426; border: 1px solid var(--line); bo
 .segment-head { margin-bottom: 14px; }
 .segment-title { width: 100%; font-size: 24px; font-weight: 700; background: transparent; border-color: transparent; padding-left: 0; }
 .segment-title:hover, .segment-title:focus { border-color: var(--line); padding-left: 9px; }
-.segment-note { width: 100%; resize: vertical; background: transparent; border-color: transparent; color: var(--muted); padding-left: 0; field-sizing: content; }
+.segment-note { width: 100%; resize: vertical; background: transparent; border-color: transparent; color: var(--muted); padding-left: 0; field-sizing: content; max-height: 9em; overflow-y: auto; }
 .segment-note:hover, .segment-note:focus { border-color: var(--line); padding-left: 9px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 10px 0; }
 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
