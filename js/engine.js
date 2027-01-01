@@ -61,7 +61,7 @@ export function parseCode(code = '') {
   const c = String(code).toLowerCase().slice(0, 3).split('');
   const n = (ch) => c.filter((x) => x === ch).length;
   const walk = n('x') === 1 && n('a') < 2 && n('g') < 2;
-  return { walk, stutter: n('a') === 1 && n('x') === 1, glitch: n('g') === 1 };
+  return { walk, stutter: (n('a') === 1 || n('t') === 1) && n('x') === 1, glitch: n('g') === 1 };
 }
 
 export const NO_START = { stepid: 0, offset: 0, danger: 0, fraction: 0 };

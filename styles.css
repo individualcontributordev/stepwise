@@ -2,7 +2,7 @@
   color-scheme: dark;
   --bg: #0a0f1d; --panel: #121a2e; --raised: #1a2440; --line: #27345a;
   --text: #e8edfb; --muted: #93a0c4; --accent: #45e0c0;
-  --run: #4b6bd6; --walk: #45e0c0; --battle: #ff5d6c; --glitch: #ffc44d;
+  --run: #4b6bd6; --walk: #45e0c0; --stutter: #b08cff; --battle: #ff5d6c; --glitch: #ffc44d;
   --radius: 12px;
   font: 14px/1.5 system-ui, "Segoe UI", Roboto, sans-serif;
 }
@@ -62,6 +62,7 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .legend { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); font-size: 12px; }
 .swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--run); }
 .swatch.walk { background: var(--walk); }
+.swatch.stutter { background: var(--stutter); }
 .swatch.glitch { background: var(--glitch); }
 .swatch.battle { background: var(--battle); }
 .how { margin-top: 0; font-size: 12px; }
@@ -92,6 +93,7 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .actions-list { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0; padding: 0; font-weight: 600; font-size: 15px; }
 .actions-list li { color: var(--muted); }
 .actions-list li.walk { color: var(--walk); }
+.actions-list li.stutter { color: var(--stutter); }
 .actions-list li.battle { color: var(--battle); }
 .actions-list li.glitch { color: var(--glitch); }
 .screen-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; width: 100%; }
@@ -99,6 +101,7 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; touch-action: none; user-select: none; }
 .tick { height: 34px; padding: 0; border-radius: 6px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); background: #0d1426; }
 .tick.walk { background: var(--walk); border-color: var(--walk); color: #04211b; font-weight: 700; }
+.tick.stutter { background: var(--stutter); border-color: var(--stutter); color: #1a0b33; font-weight: 700; }
 .field-id { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .fights { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
 .fight-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; text-align: left; border-left: 3px solid var(--battle); }
@@ -119,6 +122,7 @@ input.segment-title { width: 100%; font-size: 20px; font-weight: 700; }
 .tick.pre::before { content: 'P'; left: 1px; }
 .tick.skippable::after { content: 'S'; right: 1px; }
 .key { display: inline-block; font-size: 10px; min-width: 14px; text-align: center; border-radius: 3px; background: var(--battle); color: #2b0409; margin: 0 4px 0 10px; }
+.tick.battle.stutter { border-bottom: 4px solid var(--stutter); }
 .tick.battle.walk { border-bottom: 4px solid var(--walk); }
 .add-screen { width: 100%; padding: 10px; border-style: dashed; background: transparent; }
 

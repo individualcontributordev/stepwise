@@ -49,9 +49,10 @@ export function sanitizeRoute(data) {
     const inputs = {};
     for (const [count, code] of Object.entries(s?.inputs || {})) {
       const c = +count;
-      if (Number.isInteger(c) && c > 0 && c <= 4000 && /^[xag]{1,3}$/.test(code)) {
-        // The sheet's "a" (stutter-step) is not offered here, so it loads as plain walking.
-        const plain = code.replace(/a/g, '');
+      if (Number.isInteger(c) && c > 0 && c <= 4000 && /^[xagt]{1,3}$/.test(code)) {
+        // The sheet's "a" (stutter step) has always loaded as plain walking, so files that hold it
+        // keep their results. "t" is the stutter step, and only means something with "x".
+        const plain = code.replace(code.includes('x') ? /a/g : /[at]/g, '');
         if (plain) inputs[c] = plain;
       }
     }
@@ -141,7 +142,8 @@ export function routeTotals(results) {
   const t = { running: 0, walking: 0, steps: 0, encounters: 0, skipped: 0 };
   for (const res of results.values()) {
     for (const tick of res.ticks) {
-      if (tick.walk) t.walking += walkSteps(1);
+      // A stutter step covers ground like a running one.
+      if (tick.walk && !tick.stutter) t.walking += walkSteps(1);
       else t.running += 1;
     }
     t.encounters += res.battles;
@@ -159,16 +161,20 @@ export function totalsText(t) {
 }
 
 /** Consecutive ticks of one kind, as StepID stretches measured from the start of the screen. */
-function walkRuns(ticks) {
+function walkRuns(ticks, stutter = false) {
   const runs = [];
   ticks.forEach((t, i) => {
-    if (!t.walk) return;
+    if (!t.walk || t.stutter !== stutter) return;
     const last = runs[runs.length - 1];
     if (last && last.to === i) last.to = i + 1;
     else runs.push({ from: i, to: i + 1, first: t });
   });
   return runs;
 }
+
+const stutterText = (ticks, { from, to, first }) => (to - from === 1
+  ? `Stutter step at StepID ${first.stepid}`
+  : `Stutter every step: StepID ${first.stepid} to ${ticks[to - 1].stepid}`);
 
 /** What to do on one screen, in play order: walking stretches, battles and menu glitches. */
 export function screenActions(ticks) {
@@ -178,6 +184,9 @@ export function screenActions(ticks) {
     text: `Walk ${walkSteps(r.to - r.from)} ${r.to - r.from === STEPID_PER_WALK_STEP / 2 ? 'step' : 'steps'} ` +
       (r.from ? `from StepID ${(r.first.stepid + 254) % 256}` : 'from the entrance'),
   }));
+  for (const r of walkRuns(ticks, true)) {
+    actions.push({ at: r.from, kind: 'stutter', text: stutterText(ticks, r) });
+  }
   ticks.forEach((t, k) => {
     if (!t.battle) return;
     actions.push({
@@ -207,6 +216,7 @@ export function notesToText(route, results) {
         at: run.from,
         text: `Walk ${walkSteps(run.to - run.from)} steps: StepID ${(run.first.stepid + 254) % 256} to ${ticks[run.to - 1].stepid}`,
       }));
+      for (const run of walkRuns(ticks, true)) events.push({ at: run.from, text: stutterText(ticks, run) });
       ticks.forEach((t, k) => {
         if (!t.battle) return;
         events.push({

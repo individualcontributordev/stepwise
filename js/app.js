@@ -142,12 +142,12 @@ function toast(message) {
 /* ---------- editing inputs ---------- */
 
 function setCode(seg, count, mode, glitch) {
-  const code = (mode === 'walk' ? 'x' : '') + (glitch ? 'g' : '');
+  const code = { walk: 'x', stutter: 'xt', run: '' }[mode] + (glitch ? 'g' : '');
   if (code) seg.inputs[count] = code;
   else delete seg.inputs[count];
 }
 
-const modeOf = (code = '') => (code.includes('x') ? 'walk' : 'run');
+const modeOf = (code = '') => (!code.includes('x') ? 'run' : code.includes('t') ? 'stutter' : 'walk');
 
 function paint(count, mode, opts) {
   change(() => {
@@ -229,7 +229,7 @@ function startFields(seg, res) {
     }, 'Leave blank to carry over from the previous segment'));
 }
 
-const walkingSteps = (res) => walkSteps(res.ticks.filter((t) => t.walk).length);
+const walkingSteps = (res) => walkSteps(res.ticks.filter((t) => t.walk && !t.stutter).length);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function renderMain() {
@@ -277,8 +277,8 @@ function renderMain() {
 
   const toolbar = h('div', { class: 'toolbar' },
     h('span', { class: 'hint' }, 'Click or drag squares to mark walking. Click a fight below a screen to lock or skip it.'),
-    h('span', { class: 'legend' }, ['walk', 'battle', 'glitch'].flatMap((kind) => [
-      h('i', { class: 'swatch ' + kind }), { walk: 'Walking', battle: 'Fight', glitch: 'Skipped' }[kind]]),
+    h('span', { class: 'legend' }, ['walk', 'stutter', 'battle', 'glitch'].flatMap((kind) => [
+      h('i', { class: 'swatch ' + kind }), { walk: 'Walking', stutter: 'Stutter step', battle: 'Fight', glitch: 'Skipped' }[kind]]),
     h('b', { class: 'key' }, 'P'), 'Pre-emptive', h('b', { class: 'key' }, 'S'), 'Skippable'));
 
   const screens = seg.screens.map((screen, i) => renderScreen(seg, res, screen, i)).filter(Boolean);
@@ -411,7 +411,7 @@ function renderScreen(seg, res, screen, i) {
       h('span', {}, `Not live · StepID stays at ${before ? before.stepid : res.start.stepid}`));
   }
   const set = (key) => (v) => { segment().screens[i][key] = v; };
-  const actions = screenActions(ticks).filter((x) => x.kind === 'walk');
+  const actions = screenActions(ticks).filter((x) => x.kind === 'walk' || x.kind === 'stutter');
   return h('section', { class: 'screen', 'data-screen': i },
     h('div', { class: 'screen-head' },
       state.editing ? h('button', {
@@ -523,7 +523,7 @@ function lockWarnings() {
 }
 
 function tickLabel(t) {
-  return `StepID ${t.stepid}, ${t.walk ? 'walk' : 'run'}` +
+  return `StepID ${t.stepid}, ${t.stutter ? 'stutter step' : t.walk ? 'walk' : 'run'}` +
     (t.battle ? (t.glitch ? ', battle menu glitched' : ', battle') : '') + (t.enemies ? `: ${t.enemies}` : '');
 }
 
@@ -533,7 +533,7 @@ function renderTick(seg, res, t) {
   const skippable = live && skipWorks(seg, res, t.count) === true;
   const label = tickLabel(t) + (pre ? ', pre-emptive' : '') + (skippable ? ', skippable' : '');
   return h('button', {
-    class: ['tick', t.walk ? 'walk' : 'run', t.battle && (t.glitch ? 'glitched' : 'battle'),
+    class: ['tick', t.stutter ? 'stutter' : t.walk ? 'walk' : 'run', t.battle && (t.glitch ? 'glitched' : 'battle'),
       !t.battle && t.glitch && 'armed', pre && 'pre', skippable && 'skippable'].filter(Boolean).join(' '),
     'data-count': t.count, 'data-key': 'tick-' + t.count, tabindex: t.count === state.focus ? '0' : '-1',
     'aria-label': label, title: label,
@@ -604,8 +604,8 @@ editor.addEventListener('pointerdown', (e) => {
   if (!el || e.button !== 0) return;
   e.preventDefault();
   const count = +el.dataset.count;
-  // Clicking a walked square turns it back to running.
-  const mode = modeOf(segment().inputs[count]) === 'walk' ? 'run' : 'walk';
+  // Clicking a walked or stutter square turns it back to running.
+  const mode = modeOf(segment().inputs[count]) === 'run' ? 'walk' : 'run';
   drag = { mode, seen: new Set([count]) };
   state.focus = count;
   const before = state.undo.length;
@@ -697,7 +697,7 @@ editor.addEventListener('click', (e) => {
   const el = e.target.closest('.tick');
   if (!el || e.detail !== 0) return;
   const count = +el.dataset.count;
-  paint(count, modeOf(segment().inputs[count]) === 'walk' ? 'run' : 'walk');
+  paint(count, modeOf(segment().inputs[count]) === 'run' ? 'walk' : 'run');
 });
 
 window.addEventListener('keydown', (e) => {

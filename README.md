@@ -8,6 +8,8 @@ random battle before it happens, mark where you walk or menu glitch, and take th
 1. **Open route** to load a route file (or drop it on the page).
 2. Each screen lists its battles and walking. Click or drag the squares to change where you walk;
    `W` marks walking and `G` marks a menu glitch.
+   A purple square is a stutter step: let go of run for one frame just before it, which gives
+   walking's danger at nearly running speed. Click it to turn it back to running.
 3. **Edit screens** changes distances and encounter values, to build or adjust a route.
 4. **Save route** downloads the file to share. **Download notes** gives a plain text list for a run.
 
