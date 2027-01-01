@@ -11,8 +11,9 @@ import {
 const BUILD = 'dev';
 const STORE = 'stepwise.v2';
 const OLD_STORE = 'stepwise.v1';
-// Append only: each browser is given each of these once, so a deleted one stays deleted.
-const DEFAULTS = [defaultRoute, tasRoute];
+// Always taken from the published files and never stored, so everyone gets updates. Editing one makes a copy.
+// The keys are stored as the chosen route, so do not change them.
+const BUILTINS = [['builtin-ic', defaultRoute], ['builtin-tas', tasRoute]];
 const $ = (sel) => document.querySelector(sel);
 
 /** Tiny DOM builder. Text always goes in as text nodes, so shared files cannot inject markup. */
@@ -43,13 +44,17 @@ const read = (key) => {
 function load() {
   const saved = read(STORE);
   const old = read(OLD_STORE);
+  for (const [id, route] of BUILTINS) {
+    state.routes.push({ id, route: sanitizeRoute(route), current: saved?.currents?.[id], builtin: true });
+  }
   for (const entry of saved?.routes || (old?.route ? [old] : [])) {
     try {
-      state.routes.push({ id: entry.id || uid(), route: sanitizeRoute(entry.route), current: entry.current });
+      const route = sanitizeRoute(entry.route);
+      // Built-ins used to be stored too. Those copies may hold edits, so keep them under another name.
+      if (BUILTINS.some(([, b]) => b.name === route.name)) route.name = freeName(`${route.name} (saved)`);
+      state.routes.push({ id: entry.id || uid(), route, current: entry.current });
     } catch { /* skip a damaged entry and keep the rest */ }
   }
-  const seeded = saved?.seeded ?? (state.routes.length ? 1 : 0);
-  for (const route of DEFAULTS.slice(seeded)) state.routes.push({ id: uid(), route: structuredClone(route) });
   activate(state.routes.find((r) => r.id === saved?.active) || state.routes[0]);
 }
 
@@ -65,7 +70,11 @@ function persist() {
   const entry = state.routes.find((r) => r.id === state.id);
   Object.assign(entry, { route: state.route, current: state.current });
   try {
-    localStorage.setItem(STORE, JSON.stringify({ active: state.id, seeded: DEFAULTS.length, routes: state.routes }));
+    localStorage.setItem(STORE, JSON.stringify({
+      active: state.id,
+      currents: Object.fromEntries(state.routes.filter((r) => r.builtin).map((r) => [r.id, r.current])),
+      routes: state.routes.filter((r) => !r.builtin),
+    }));
   } catch {
     toast('Could not save in this browser. Use "Save route" to keep your work.');
   }
@@ -78,19 +87,39 @@ function switchRoute(id) {
   window.scrollTo(0, 0);
 }
 
-function addRoute(route, message) {
+/** `base`, numbered if another route already has that name. */
+function freeName(base) {
   const names = new Set(state.routes.map((r) => r.route.name));
-  const base = route.name || 'Untitled route';
   let name = base;
   for (let n = 2; names.has(name); n++) name = `${base} (${n})`;
-  const entry = { id: uid(), route: { ...route, name }, current: route.segments[0].id };
+  return name;
+}
+
+const builtin = () => state.routes.find((r) => r.id === state.id).builtin;
+
+/** Move an edit made to a built-in route into a new copy. `before` is the built-in as it was. */
+function fork(before) {
+  const original = state.routes.find((r) => r.id === state.id);
+  original.route = JSON.parse(before);
+  original.current = state.current;
+  if (state.route.name === original.route.name) state.route.name = freeName(original.route.name);
+  const entry = { id: uid(), route: state.route, current: state.current };
+  state.routes.push(entry);
+  state.id = entry.id;
+  state.undo = [];
+  toast(`Built-in routes stay as published. Your change is in a copy: ${state.route.name}`);
+  // Undo goes back to the built-in's content, still under the copy's name.
+  return JSON.stringify({ ...JSON.parse(before), name: state.route.name });
+}
+
+function addRoute(route, message) {
+  const entry = { id: uid(), route: { ...route, name: freeName(route.name || 'Untitled route') }, current: route.segments[0].id };
   state.routes.push(entry);
   switchRoute(entry.id);
   toast(message);
 }
 
 function deleteRoute() {
-  if (state.routes.length === 1) return toast('This is your only route. Make another before deleting it.');
   if (!confirm(`Delete "${state.route.name}" from this browser? This cannot be undone.`)) return;
   const i = state.routes.findIndex((r) => r.id === state.id);
   state.routes.splice(i, 1);
@@ -107,7 +136,7 @@ const segment = () =>
 const solve = (route) => annotateFormations(route, simulateRoute(route));
 
 function change(mutate, { merge = false, keepLocks = false } = {}) {
-  const before = JSON.stringify(state.route);
+  let before = JSON.stringify(state.route);
   const wasBroken = keepLocks ? brokenLocks(state.route, solve(state.route)).length : 0;
   mutate();
   if (JSON.stringify(state.route) === before) return;
@@ -117,7 +146,8 @@ function change(mutate, { merge = false, keepLocks = false } = {}) {
     render();
     return;
   }
-  if (!merge) state.undo.push(before);
+  if (builtin()) before = fork(before);
+  if (!merge || !state.undo.length) state.undo.push(before);
   if (state.undo.length > 100) state.undo.shift();
   state.redo = [];
   render();
@@ -170,7 +200,9 @@ function render() {
   if (document.activeElement !== $('#route-name')) $('#route-name').value = state.route.name;
   $('#undo').disabled = !state.undo.length;
   $('#route-select').replaceChildren(...state.routes.map((r) =>
-    h('option', { value: r.id, selected: r.id === state.id }, r.route.name || 'Untitled route')));
+    h('option', { value: r.id, selected: r.id === state.id },
+      (r.route.name || 'Untitled route') + (r.builtin ? ' · built-in' : ''))));
+  $('#delete-route').disabled = !!builtin();
   renderSidebar();
   renderMain();
 

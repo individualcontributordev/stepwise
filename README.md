@@ -13,7 +13,8 @@ random battle before it happens, mark where you walk or menu glitch, and take th
 3. **Edit screens** changes distances and encounter values, to build or adjust a route.
 4. **Save route** downloads the file to share. **Download notes** gives a plain text list for a run.
 
-Your work is kept in your browser's local storage. Nothing is uploaded anywhere.
+The built-in routes always show the latest published version. Changing one makes your own copy, which
+updates leave alone. Your routes are kept in your browser's local storage. Nothing is uploaded anywhere.
 
 One square is 2 on the StepID counter: one running step. A walking step is 4, so two squares.
 
