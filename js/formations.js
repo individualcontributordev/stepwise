@@ -52,7 +52,8 @@ export function annotateFormations(route, results) {
     const parent = seg.prev && byId.get(seg.prev);
     let state = parent && !seen.has(parent.id) ? run(parent, seen) : { index: 0, last: 0 };
     for (const t of results.get(seg.id).ticks) {
-      if (!t.battle || t.glitch) continue;
+      // A menu skip cancels the fight after its formation is picked, so the counter still moves.
+      if (!t.battle) continue;
       const area = seg.screens[t.screen - 1]?.area;
       if (!state || !data.areas[area]?.normal.length) { state = null; continue; }
       const next = nextFormation(area, state);

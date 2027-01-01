@@ -1,5 +1,6 @@
 import { simulate, simulateRoute, lureValue, preemptChance, MATERIA } from './engine.js';
 import defaultRoute from './default-route.js';
+import tasRoute from './tas-route.js';
 import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf, encounterValueOf } from './formations.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
@@ -10,6 +11,8 @@ import {
 const BUILD = 'dev';
 const STORE = 'stepwise.v2';
 const OLD_STORE = 'stepwise.v1';
+// Append only: each browser is given each of these once, so a deleted one stays deleted.
+const DEFAULTS = [defaultRoute, tasRoute];
 const $ = (sel) => document.querySelector(sel);
 
 /** Tiny DOM builder. Text always goes in as text nodes, so shared files cannot inject markup. */
@@ -45,7 +48,8 @@ function load() {
       state.routes.push({ id: entry.id || uid(), route: sanitizeRoute(entry.route), current: entry.current });
     } catch { /* skip a damaged entry and keep the rest */ }
   }
-  if (!state.routes.length) state.routes.push({ id: uid(), route: structuredClone(defaultRoute) });
+  const seeded = saved?.seeded ?? (state.routes.length ? 1 : 0);
+  for (const route of DEFAULTS.slice(seeded)) state.routes.push({ id: uid(), route: structuredClone(route) });
   activate(state.routes.find((r) => r.id === saved?.active) || state.routes[0]);
 }
 
@@ -61,7 +65,7 @@ function persist() {
   const entry = state.routes.find((r) => r.id === state.id);
   Object.assign(entry, { route: state.route, current: state.current });
   try {
-    localStorage.setItem(STORE, JSON.stringify({ active: state.id, routes: state.routes }));
+    localStorage.setItem(STORE, JSON.stringify({ active: state.id, seeded: DEFAULTS.length, routes: state.routes }));
   } catch {
     toast('Could not save in this browser. Use "Save route" to keep your work.');
   }
