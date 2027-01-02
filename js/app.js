@@ -2,6 +2,7 @@ import { simulate, simulateRoute, lureValue, preemptChance, MATERIA } from './en
 import defaultRoute from './default-route.js';
 import nolrRoute from './nolr-route.js';
 import tasRoute from './tas-route.js';
+import { toXls } from './xls.js';
 import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf, encounterValueOf } from './formations.js';
 import {
   newRoute, newScreen, newSegment, sanitizeRoute, uid, formatDist, parseDist, screenName,
@@ -766,6 +767,24 @@ $('#new-blank').onclick = fromDialog(newRoute, 'Blank route added.');
 $('#route-select').onchange = (e) => switchRoute(e.target.value);
 $('#delete-route').onclick = deleteRoute;
 $('#save-file').onclick = saveFile;
+$('#export-xls').onclick = async () => {
+  try {
+    const get = async (path) => {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error('Could not load the spreadsheet template.');
+      return response;
+    };
+    const map = await (await get('template/route.json')).json();
+    const packed = (await get('template/route.xls.gz')).body.pipeThrough(new DecompressionStream('gzip'));
+    const template = new Uint8Array(await new Response(packed).arrayBuffer());
+    download(`${slug()}.xls`, 'application/vnd.ms-excel', toXls(state.route, template, map));
+    const materia = state.route.segments.some((s) => s.screens.some((f) =>
+      f.lure || f.lure2 || f.away || f.away2 || f.preempt || f.preempt2));
+    if (materia) toast('The spreadsheet has no per-screen materia, so those settings were left out.');
+  } catch (error) {
+    toast(error.message);
+  }
+};
 $('#download-notes').onclick = () => download(`${slug()}.txt`, 'text/plain', notesToText(state.route, state.results));
 $('#open-file').onclick = () => $('#file').click();
 $('#file').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };

@@ -12,6 +12,7 @@ random battle before it happens, mark where you walk or menu glitch, and take th
    walking's danger at nearly running speed. Click it to turn it back to running.
 3. **Edit screens** changes distances and encounter values, to build or adjust a route.
 4. **Save route** downloads the file to share. **Download notes** gives a plain text list for a run.
+   **Export spreadsheet** gives the route in brutalspeed's `RepmStepCount` workbook (`.xls`).
 
 The built-in routes always show the latest published version. Changing one makes your own copy, which
 updates leave alone. Your routes are kept in your browser's local storage. Nothing is uploaded anywhere.
@@ -24,7 +25,8 @@ The `No Slots TAS (lil_gecko)` route was read from the game's memory while repla
 [lil_gecko's TAS](https://tasvideos.org/4800M).
 
 The two No Slots routes marked (Zheal), Long Range and No Long Range, are Zheal's work, taken from their
-route spreadsheets. The math comes from the community `RepmStepCount` spreadsheet. The engine was
+route spreadsheets. The math, and the workbook behind **Export spreadsheet**,
+are brutalspeed's `RepmStepCount` spreadsheet. The engine was
 checked against Excel's results for all of its segments and for randomised walking and glitch inputs.
 
 Enemy formations come from the tables and method in AceZephyr's Final Fantasy VII Formation Router.
