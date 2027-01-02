@@ -42,7 +42,21 @@ const read = (key) => {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 };
 
+// localStorage is the one copy every tab shares. `seen` is the version of it this tab has loaded.
+let seen = null;
+const stored = () => {
+  try { return localStorage.getItem(STORE); } catch { return null; }
+};
+const tabChoice = () => {
+  try { return sessionStorage.getItem(STORE); } catch { return null; }
+};
+let damaged = []; // saved entries this version cannot read: written back untouched
+
 function load() {
+  seen = stored();
+  const before = new Map(state.routes.map((r) => [r.id, JSON.stringify(r.route)]));
+  state.routes = [];
+  damaged = [];
   const saved = read(STORE);
   const old = read(OLD_STORE);
   for (const [id, route] of BUILTINS) {
@@ -54,9 +68,24 @@ function load() {
       // Built-ins used to be stored too. Those copies may hold edits, so keep them under another name.
       if (BUILTINS.some(([, b]) => b.name === route.name)) route.name = freeName(`${route.name} (saved)`);
       state.routes.push({ id: entry.id || uid(), route, current: entry.current });
-    } catch { /* skip a damaged entry and keep the rest */ }
+    } catch { damaged.push(entry); }
   }
-  activate(state.routes.find((r) => r.id === saved?.active) || state.routes[0]);
+  // Undo must not bring back what another tab has since changed.
+  for (const r of state.routes) if (before.get(r.id) !== JSON.stringify(r.route)) histories.delete(r.id);
+  // This tab's own choice first: another open tab also writes `active`.
+  const chosen = [tabChoice(), saved?.active];
+  activate(chosen.map((id) => state.routes.find((r) => r.id === id)).find(Boolean) || state.routes[0]);
+}
+
+/** Take over what another tab saved, keeping this tab on the same route and segment. */
+function sync() {
+  if (stored() === seen) return false;
+  const { id, current } = state;
+  histories.set(id, { undo: state.undo, redo: state.redo });
+  state.id = null;
+  load();
+  if (state.id === id) state.current = current;
+  return true;
 }
 
 function activate(entry) {
@@ -68,22 +97,33 @@ function activate(entry) {
 }
 
 function persist() {
+  // Never write over a version this tab has not loaded: take it instead and drop this one edit.
+  if (sync()) {
+    toast('Another tab changed the routes, so this change was not saved. Please make it again.');
+    render({ save: false });
+    return;
+  }
   const entry = state.routes.find((r) => r.id === state.id);
   Object.assign(entry, { route: state.route, current: state.current });
   try {
-    localStorage.setItem(STORE, JSON.stringify({
+    const text = JSON.stringify({
       active: state.id,
       currents: Object.fromEntries(state.routes.filter((r) => r.builtin).map((r) => [r.id, r.current])),
-      routes: state.routes.filter((r) => !r.builtin),
-    }));
+      routes: [...state.routes.filter((r) => !r.builtin), ...damaged],
+    });
+    localStorage.setItem(STORE, text);
+    seen = text;
+    sessionStorage.setItem(STORE, state.id);
   } catch {
     toast('Could not save in this browser. Use "Save route" to keep your work.');
   }
 }
 
 function switchRoute(id) {
+  sync();
   persist();
-  activate(state.routes.find((r) => r.id === id));
+  const next = state.routes.find((r) => r.id === id);
+  if (next) activate(next); // it may just have been deleted in another tab
   render();
   window.scrollTo(0, 0);
 }
@@ -114,6 +154,7 @@ function fork(before) {
 }
 
 function addRoute(route, message) {
+  sync();
   const entry = { id: uid(), route: { ...route, name: freeName(route.name || 'Untitled route') }, current: route.segments[0].id };
   state.routes.push(entry);
   switchRoute(entry.id);
@@ -122,9 +163,12 @@ function addRoute(route, message) {
 
 function deleteRoute() {
   if (!confirm(`Delete "${state.route.name}" from this browser? This cannot be undone.`)) return;
-  const i = state.routes.findIndex((r) => r.id === state.id);
+  const { id } = state;
+  sync();
+  const i = state.routes.findIndex((r) => r.id === id);
+  if (i < 0) { render({ save: false }); return; } // already deleted in another tab
   state.routes.splice(i, 1);
-  histories.delete(state.id);
+  histories.delete(id);
   state.id = null;
   activate(state.routes[Math.max(0, i - 1)]);
   render();
@@ -189,10 +233,10 @@ function paint(count, mode, opts) {
 
 /* ---------- rendering ---------- */
 
-function render() {
+function render({ save = true } = {}) {
   if (!state.route.segments.some((s) => s.id === state.current)) state.current = state.route.segments[0].id;
   state.results = solve(state.route);
-  persist();
+  if (save) persist();
 
   const active = document.activeElement;
   const keep = active?.dataset?.key;
@@ -782,3 +826,7 @@ if (BUILD !== 'dev') {
 
 load();
 render();
+// Show another tab's changes at once. Not saved back, or the tabs would keep answering each other.
+window.addEventListener('storage', (e) => {
+  if ((e.key === STORE || e.key === null) && sync()) render({ save: false });
+});
