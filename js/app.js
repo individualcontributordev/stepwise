@@ -9,7 +9,7 @@ import {
 } from './route.js';
 
 // Publishing replaces 'dev' with the commit this copy was built from (.github/workflows/publish.yml).
-const BUILD = 'dev';
+const BUILD = '2c5a3e5';
 const STORE = 'stepwise.v2';
 const OLD_STORE = 'stepwise.v1';
 // Always taken from the published files and never stored, so everyone gets updates. Editing one makes a copy.
