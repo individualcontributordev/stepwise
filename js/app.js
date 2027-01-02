@@ -1,5 +1,6 @@
 import { simulate, simulateRoute, lureValue, preemptChance, MATERIA } from './engine.js';
 import defaultRoute from './default-route.js';
+import nolrRoute from './nolr-route.js';
 import tasRoute from './tas-route.js';
 import { AREAS, annotateFormations, brokenLocks, enemiesOf, fieldOf, encounterValueOf } from './formations.js';
 import {
@@ -13,7 +14,7 @@ const STORE = 'stepwise.v2';
 const OLD_STORE = 'stepwise.v1';
 // Always taken from the published files and never stored, so everyone gets updates. Editing one makes a copy.
 // The keys are stored as the chosen route, so do not change them.
-const BUILTINS = [['builtin-ic', defaultRoute], ['builtin-tas', tasRoute]];
+const BUILTINS = [['builtin-ic', defaultRoute], ['builtin-nolr', nolrRoute], ['builtin-tas', tasRoute]];
 const $ = (sel) => document.querySelector(sel);
 
 /** Tiny DOM builder. Text always goes in as text nodes, so shared files cannot inject markup. */
