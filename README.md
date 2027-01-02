@@ -20,7 +20,7 @@ One square is 2 on the StepID counter: one running step. A walking step is 4, so
 
 ## Credit and accuracy
 
-The `No Slots TAS` route was read from the game's memory while replaying
+The `No Slots TAS (lil_gecko)` route was read from the game's memory while replaying
 [lil_gecko's TAS](https://tasvideos.org/4800M).
 
 The two No Slots routes marked (Zheal), Long Range and No Long Range, are Zheal's work, taken from their
